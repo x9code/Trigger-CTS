@@ -1,0 +1,7 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityEventTypes="typeViewClicked"
+    android:packageNames="dev.circle.trigger"
+    android:canRequestFilterKeyEvents="true" android:canRetrieveWindowContent="false"
+    android:description="@string/volume_description"
+    android:settingsActivity="dev.circle.trigger.MainActivity"/>

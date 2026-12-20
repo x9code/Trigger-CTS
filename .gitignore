@@ -1,0 +1,14 @@
+.tools/
+build/
+.gradle/
+.idea/
+local.properties
+*.keystore
+*.jks
+*.apk
+*.aab
+*.idsig
+*.p12
+*.pem
+.env*
+*.iml

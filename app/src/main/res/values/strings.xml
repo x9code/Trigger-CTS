@@ -1,0 +1,3 @@
+<resources>
+    <string name="volume_description">Detects the volume shortcuts you enable in Circle Trigger while unlocked. Other keys pass through. No screen content is accessed and no keys are recorded.</string>
+</resources>

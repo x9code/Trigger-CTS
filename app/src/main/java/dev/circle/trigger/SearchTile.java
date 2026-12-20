@@ -1,0 +1,30 @@
+package dev.circle.trigger;
+
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.os.Build;
+import android.service.quicksettings.*;
+
+public final class SearchTile extends TileService {
+    @Override public void onStartListening() {
+        Tile tile = getQsTile();
+        if (tile != null) {
+            tile.setState(Tile.STATE_INACTIVE);
+            tile.updateTile();
+        }
+    }
+
+    @Override public void onClick() {
+        if (isLocked()) unlockAndRun(this::launch);
+        else launch();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void launch() {
+        Intent intent = new Intent(this, TileActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        if (Build.VERSION.SDK_INT >= 34)
+            startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE));
+        else startActivityAndCollapse(intent);
+    }
+}
