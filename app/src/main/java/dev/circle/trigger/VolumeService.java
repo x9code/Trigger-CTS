@@ -12,6 +12,10 @@ public final class VolumeService extends AccessibilityService {
     static VolumeService connected;
     private final Handler main = new Handler(Looper.getMainLooper());
     private AudioManager audio;
+    private final SearchSession session = new SearchSession();
+    private final Runnable expire = () -> {
+        if (session.tracking()) stopWatching();
+    };
     private boolean down, waiting, heldDown, doubled;
 
     @Override protected void onServiceConnected() {
@@ -81,14 +85,60 @@ public final class VolumeService extends AccessibilityService {
     }
 
     private void reset() {
-        main.removeCallbacksAndMessages(null);
+        main.removeCallbacks(lower);
         waiting = down = false;
     }
 
-    @Override public void onAccessibilityEvent(AccessibilityEvent ignored) {}
-    @Override public void onInterrupt() { reset(); }
+    void watch(String source) {
+        session.start(source,SystemClock.uptimeMillis());
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) { session.reset(); return; }
+        info.packageNames = null;
+        info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+        setServiceInfo(info);
+        main.removeCallbacks(expire);
+        main.postDelayed(expire,4500);
+    }
+
+    void stopWatching() {
+        main.removeCallbacks(expire);
+        session.reset();
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        info.packageNames = new String[]{getPackageName()};
+        info.eventTypes = AccessibilityEvent.TYPE_VIEW_CLICKED;
+        setServiceInfo(info);
+    }
+
+    boolean closeIfOpen(String source) {
+        if (!session.canClose(source) || !Shortcuts.unlocked(this)) return false;
+        stopWatching();
+        return performGlobalAction(GLOBAL_ACTION_BACK);
+    }
+
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (!session.tracking() || event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        session.window(String.valueOf(event.getPackageName()),String.valueOf(event.getClassName()),event.getEventTime());
+        if (!session.tracking()) stopWatching();
+        else if (session.visible()) {
+            main.removeCallbacks(expire);
+            // Stop monitoring if Android never reports a change away from the overlay.
+            main.postDelayed(expire,180000);
+        }
+    }
+
+    boolean dismissTile() {
+        if (!session.matches("Quick Settings") || Build.VERSION.SDK_INT < 31) return false;
+        performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+        main.postDelayed(() -> {
+            if (session.canClose("Quick Settings")) Shortcuts.fromService(this,"Quick Settings");
+        },450);
+        return true;
+    }
+    @Override public void onInterrupt() { reset(); stopWatching(); }
     @Override public void onDestroy() {
         connected = null;
+        main.removeCallbacksAndMessages(null);
         reset();
         super.onDestroy();
     }

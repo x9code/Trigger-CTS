@@ -18,9 +18,13 @@ final class Shortcuts {
     }
 
     static String fire(Context c, String source) {
-        String error = Trigger.run(c);
+        VolumeService service = VolumeService.connected;
+        boolean closing = service != null && service.closeIfOpen(source);
+        if (!closing && service != null) service.watch(source);
+        String error = closing ? null : Trigger.run(c);
+        if (error != null && service != null) service.stopWatching();
         if (error == null) click(c);
-        prefs(c).edit().putString("last",source + (error == null ? " · Request sent" : " · " + error))
+        prefs(c).edit().putString("last",source + (closing ? " · Dismiss requested" : error == null ? " · Request sent" : " · " + error))
                 .putLong("time",System.currentTimeMillis()).apply();
         return error;
     }

@@ -12,7 +12,6 @@ public final class ShortcutService extends Service implements SensorEventListene
     private Motion detector;
     private boolean shake, back;
     private float threshold, shakeThreshold;
-    private long blockedUntil;
 
     static boolean needed(SharedPreferences p) {
         return p.getBoolean("shake",false) || p.getBoolean("back",false);
@@ -68,17 +67,11 @@ public final class ShortcutService extends Service implements SensorEventListene
         if (!needed(prefs)) stopSelf();
     }
 
-    private void fire(String source) {
-        if (SystemClock.uptimeMillis() < blockedUntil || !Shortcuts.unlocked(this)) return;
-        blockedUntil = SystemClock.uptimeMillis()+2500;
-        Shortcuts.fromService(this,source);
-    }
-
     @Override public void onSensorChanged(SensorEvent e) {
         if (detector == null) return;
         float[] v = e.values;
         String name = detector.sample(e.timestamp/1000000L,v[0],v[1],v[2],back,shake,threshold,shakeThreshold);
-        if (name != null) fire(name);
+        if (name != null) Shortcuts.fromService(this,name);
     }
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy) {}
 

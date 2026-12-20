@@ -25,6 +25,10 @@ public class MotionTest {
         assertNull(sample(0,12));
         rest(20);
         assertNull(sample(0,12));
+        rest(65);
+        assertNull(sample(0,12));
+        rest(20);
+        assertEquals("Back tap",sample(0,12));
     }
 
     @Test public void rejectsSingleBumpAndSlowTaps() {

@@ -131,7 +131,7 @@ public final class MainActivity extends Activity {
     private void help() {
         new AlertDialog.Builder(this,dark ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle("Using Trigger CTS")
-                .setMessage("Try Test trigger first. If Google opens the assistant instead, check that Circle to Search works with a long press and Google is your default assistant.\n\nVolume Down uses Accessibility to filter keys. A single press waits 350 ms. No screen contents or keystrokes are saved.\n\nMotion detection uses battery while unlocked. Start on Low and increase sensitivity only if needed. Turn both motion switches off to stop the service.\n\nThe most recent request and time stay on this device. No network access is required by Trigger CTS.")
+                .setMessage("Try Test trigger first. If Google opens the assistant instead, check that Circle to Search works with a long press and Google is your default assistant.\n\nWith the Trigger CTS Accessibility service enabled, repeat the same shortcut to close the Google search overlay. Wait about a second before repeating a motion. The service checks window identity during search and filters Volume Down when enabled. A single press waits 350 ms. No screen contents or keystrokes are saved.\n\nMotion detection uses battery while unlocked. Start on Low and increase sensitivity only if needed. Turn both motion switches off to stop the service.\n\nThe most recent request and time stay on this device. No network access is required by Trigger CTS.")
                 .setPositiveButton("Got it",null).show();
     }
 
@@ -211,7 +211,7 @@ public final class MainActivity extends Activity {
         volume.setEnabled(connected || prefs.getBoolean("down",false));
         volume.setChecked(prefs.getBoolean("down",false));
         volumeStatus.setText(connected ? "Press twice within 350 ms." :
-                "Allow the volume shortcut in Accessibility, then switch it on here.");
+                "Enable Trigger CTS in Accessibility for repeat-to-close and the volume shortcut.");
         setup.setVisibility(connected ? View.GONE : View.VISIBLE);
         back.setChecked(prefs.getBoolean("back",false));
         shake.setChecked(prefs.getBoolean("shake",false));

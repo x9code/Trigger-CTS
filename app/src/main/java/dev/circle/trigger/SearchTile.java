@@ -21,6 +21,8 @@ public final class SearchTile extends TileService {
 
     @SuppressWarnings("deprecation")
     private void launch() {
+        VolumeService service = VolumeService.connected;
+        if (service != null && service.dismissTile()) return;
         Intent intent = new Intent(this, TileActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
         if (Build.VERSION.SDK_INT >= 34)

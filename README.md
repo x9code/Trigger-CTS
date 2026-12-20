@@ -15,6 +15,7 @@ Open Google's Circle to Search from Quick Settings, a double press of Volume Dow
 2. Open Trigger CTS and tap **Test trigger**. Try circling text when Google appears. A short haptic click means Android accepted the request, subject to device settings. Only the Google overlay confirms it opened.
 3. Add **Circle Search** in the Quick Settings editor. On Android 13 and later you can also use **Add tile** in the app.
 4. Try one shortcut at a time with your phone unlocked. The last request appears at the bottom of the screen.
+5. With the Trigger CTS Accessibility service enabled, repeat the same shortcut to close Circle to Search. Wait about a second between motion gestures. The app sends Back only after recognizing Google's LensientActivity window. If your Google app uses a different window, dismiss search manually. Quick Settings dismissal requires Android 12 or later.
 
 | Shortcut | How to use it |
 | --- | --- |
@@ -26,7 +27,7 @@ Both motion shortcuts start on **Low** sensitivity. Increase each separately if 
 
 ## Permissions and privacy
 
-- Only the volume shortcut needs Accessibility. It filters hardware key events, passes through other keys and does not retrieve window contents or store keystrokes.
+- Volume shortcuts and repeat-to-close use the same optional Accessibility service. It filters Volume Down when enabled and checks window package and class during a search to detect the Google overlay. It does not request window contents or record keys or window history.
 - Motion detection runs in a foreground service while enabled and samples the accelerometer while unlocked. It can use extra battery. Turn off both motion switches to stop it. Reopen the app after a restart or if Android stops the service.
 - Vibration provides touch feedback. Trigger CTS stores preferences and the last request locally, without a network permission or screen capture. Google handles the search itself.
 

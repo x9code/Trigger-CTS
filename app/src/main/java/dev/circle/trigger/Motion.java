@@ -54,7 +54,7 @@ final class Motion {
     }
 
     private String match(long ms,String label) {
-        quietUntil=ms+2400;
+        quietUntil=ms+900;
         quietStart=0;
         tap=swing=swings=0;
         return label;
