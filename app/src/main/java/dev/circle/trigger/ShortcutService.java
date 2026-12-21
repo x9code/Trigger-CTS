@@ -7,6 +7,20 @@ import android.os.*;
 import android.widget.*;
 
 public final class ShortcutService extends Service implements SensorEventListener {
+    static final String KEEP_ACTIVE = "keepActive";
+    // Both the activity and the service run on the application main thread.
+    static boolean running;
+    static Runnable statusListener;
+
+    private static void setRunning(boolean active) {
+        running = active;
+        if (statusListener != null) statusListener.run();
+    }
+
+    static boolean keepActive(SharedPreferences prefs) {
+        return prefs.getBoolean(KEEP_ACTIVE,true);
+    }
+
     private SharedPreferences prefs;
     private SensorManager sensors;
     private Motion detector;
@@ -15,7 +29,7 @@ public final class ShortcutService extends Service implements SensorEventListene
 
     static void sync(Context context) {
         Intent intent = new Intent(context,ShortcutService.class);
-        if (needed(context,Shortcuts.prefs(context))) context.startForegroundService(intent);
+        if (needed(context,Shortcuts.prefs(context))) restore(context);
         else context.stopService(intent);
     }
 
@@ -30,7 +44,8 @@ public final class ShortcutService extends Service implements SensorEventListene
     }
 
     private static boolean needed(Context context,SharedPreferences p) {
-        return motionEnabled(p) || (p.getBoolean("down",false) && VolumeService.enabled(context));
+        return keepActive(p) || motionEnabled(p)
+                || (p.getBoolean("down",false) && VolumeService.enabled(context));
     }
 
     static boolean motionEnabled(SharedPreferences p) {
@@ -61,6 +76,7 @@ public final class ShortcutService extends Service implements SensorEventListene
         startForeground(1,new Notification.Builder(this,"controls")
                 .setContentTitle("Trigger CTS is active").setContentText("Manage shortcuts")
                 .setContentIntent(setup).setSmallIcon(R.drawable.search).setOngoing(true).build());
+        setRunning(true);
     }
 
     @Override public int onStartCommand(Intent intent,int flags,int id) {
@@ -110,6 +126,7 @@ public final class ShortcutService extends Service implements SensorEventListene
     }
 
     @Override public void onDestroy() {
+        setRunning(false);
         unregisterReceiver(screen);
         clear();
         super.onDestroy();

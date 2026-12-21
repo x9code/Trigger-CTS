@@ -5,10 +5,11 @@ dependencies { testImplementation 'junit:junit:4.13.2' }
 android {
     namespace 'dev.circle.trigger'
     compileSdk 36
+    buildFeatures { buildConfig = true }
     defaultConfig {
         minSdk 28
         targetSdk 36
-        versionCode 6
-        versionName '1.0.2'
+        versionCode 7
+        versionName '1.0.3'
     }
 }

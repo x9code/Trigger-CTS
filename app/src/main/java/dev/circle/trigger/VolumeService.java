@@ -154,7 +154,8 @@ public final class VolumeService extends AccessibilityService {
     @Override public void onDestroy() {
         if (connected == this) {
             connected = null;
-            if (!ShortcutService.motionEnabled(Shortcuts.prefs(this)))
+            SharedPreferences prefs = Shortcuts.prefs(this);
+            if (!ShortcutService.keepActive(prefs) && !ShortcutService.motionEnabled(prefs))
                 stopService(new Intent(this,ShortcutService.class));
         }
         main.removeCallbacksAndMessages(null);

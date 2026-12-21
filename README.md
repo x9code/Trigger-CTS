@@ -27,12 +27,12 @@ Both motion shortcuts start on **Low** sensitivity. Increase each separately if 
 
 ## Auto-start
 
-Enabling a shortcut also enables automatic startup. After a reboot, unlock the phone once. Trigger CTS restores enabled shortcuts without opening the app. It also restores them after an app update. Volume Down still requires Accessibility. If all three switches are off, the foreground service stays off.
+Enabling a shortcut also enables automatic startup. After a reboot, unlock the phone once. Trigger CTS restores enabled shortcuts without opening the app. It also restores them after an app update. Volume Down still requires Accessibility. Keep active is on by default. It keeps the foreground service running even with all three shortcuts off. Disable it to run the service only when shortcuts need it.
 
 ## Permissions and privacy
 
 - Volume shortcuts and repeat-to-close use the same optional Accessibility service. It filters Volume Down when enabled and checks window package and class during a search to detect the Google overlay. It does not request window contents or record keys or window history.
-- A foreground service keeps enabled shortcuts active when you leave the app or swipe it from Recents. Only Back tap and Shake sample the accelerometer, and only while unlocked. Turn off all three switches to stop the foreground service.
+- A foreground service keeps enabled shortcuts active when you leave the app or swipe it from Recents. Only Back tap and Shake sample the accelerometer, and only while unlocked. Turn off Keep active and all three shortcuts to stop the foreground service.
 - If shortcuts stop after swiping the app away, check that Android allows background activity for Trigger CTS and that Accessibility is still enabled for Volume Down. Some phones restrict background apps even with a foreground service. If your phone has an Auto-start setting, allow it for Trigger CTS. After a force stop, open Trigger CTS again.
 - Vibration provides touch feedback. Trigger CTS stores preferences and the last request locally, without a network permission or screen capture. Google handles the search itself.
 
@@ -58,7 +58,7 @@ Release certificate SHA-256
 2. Repeat with only Back tap, then only Shake, with Trigger CTS Accessibility disabled. Each gesture should still open search after task removal.
 3. Enable all three shortcuts and swipe the app away again. Lock the phone, then unlock it. Check that each shortcut works again and that a single Volume Down press lowers the volume once.
 4. Restart the phone and unlock it without opening Trigger CTS. Check each enabled shortcut. Install an update with the same signing key and repeat the check.
-5. Turn off all three shortcuts. Verify that the foreground service stops and that none of the three shortcuts opens search. Reboot and unlock again to verify the service stays off.
+5. Turn off all three shortcuts with Keep active on. Verify the service stays active, then turn off Keep active. Verify that the foreground service stops and that none of the three shortcuts opens search. Reboot and unlock again to verify the service stays off.
 
 ## Compatibility and credits
 

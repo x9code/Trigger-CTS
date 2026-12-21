@@ -20,7 +20,9 @@ public final class MainActivity extends Activity {
     private int paper, card, ink, muted, accent, tint, divider;
     private LinearLayout page, group, tapControl, shakeControl;
     private TextView count, last, volumeStatus, tileStatus, setup;
-    private Switch back, shake, volume;
+    private Switch back, shake, volume, keepActive;
+    private TextView serviceStatus;
+    private final Runnable showStatus = this::refresh;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener = (p,k) -> refresh();
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
     private int tone(int day,int night) { return dark ? night : day; }
@@ -54,9 +56,13 @@ public final class MainActivity extends Activity {
 
         LinearLayout header = row(page,0);
         header.addView(icon(R.drawable.icon,0,0),dp(38),dp(38));
-        TextView name = text("Trigger CTS",23,ink,true);
-        name.setPadding(dp(11),0,0,0);
-        header.addView(name,flex());
+        LinearLayout identity = new LinearLayout(this);
+        identity.setOrientation(LinearLayout.VERTICAL);
+        identity.setPadding(dp(11),0,0,0);
+        identity.addView(text("Trigger CTS",23,ink,true));
+        String version = "v" + BuildConfig.VERSION_NAME + (BuildConfig.DEBUG ? " · Local build" : "");
+        identity.addView(text(version,13,muted,false));
+        header.addView(identity,flex());
         ImageView info = icon(R.drawable.info,muted,12);
         info.setContentDescription("Help and privacy");
         info.setBackground(ripple(card,24));
@@ -124,9 +130,10 @@ public final class MainActivity extends Activity {
         }
         tileStatus = description("Use the Circle Search tile from any app.");
         group = panel();
-        group.addView(text("Auto-start",17,ink,true));
-        description("Enabled shortcuts run in the background and restart after you unlock your phone following a reboot.");
-        description("If shortcuts stop, allow background activity and auto-start in your phone’s app settings.");
+        keepActive = option("Keep active",ShortcutService.KEEP_ACTIVE,R.drawable.power,tint,accent);
+        serviceStatus = description("");
+        description("Stay in Active apps even when all shortcuts are off. After a restart, unlock once to resume.");
+        description("If Android stops the service, allow background activity and auto-start in app settings.");
         TextView appSettings = action("App settings",accent,tint);
         appSettings.setOnClickListener(v -> {
             try {
@@ -146,7 +153,7 @@ public final class MainActivity extends Activity {
     private void help() {
         new AlertDialog.Builder(this,dark ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle("Using Trigger CTS")
-                .setMessage("Try Test trigger first. If Google opens the assistant instead, check that Circle to Search works with a long press and Google is your default assistant.\n\nWith the Trigger CTS Accessibility service enabled, repeat the same shortcut to close the Google search overlay. Wait about a second before repeating a motion. The service checks window identity during search and filters Volume Down when enabled. A single press waits 350 ms. No screen contents or keystrokes are saved.\n\nMotion detection uses battery while unlocked. Start on Low and increase sensitivity only if needed. Enabled shortcuts use a foreground service after you close the app. Turn off all three switches to stop it.\n\nThe most recent request and time stay on this device. No network access is required by Trigger CTS.")
+                .setMessage("Try Test trigger first. If Google opens the assistant instead, check that Circle to Search works with a long press and Google is your default assistant.\n\nWith the Trigger CTS Accessibility service enabled, repeat the same shortcut to close the Google search overlay. Wait about a second before repeating a motion. The service checks window identity during search and filters Volume Down when enabled. A single press waits 350 ms. No screen contents or keystrokes are saved.\n\nMotion detection uses battery while unlocked. Start on Low and increase sensitivity only if needed. Enabled shortcuts use a foreground service after you close the app. To stop the service, turn off Keep active and all three shortcuts.\n\nThe most recent request and time stay on this device. No network access is required by Trigger CTS.")
                 .setPositiveButton("Got it",null).show();
     }
 
@@ -223,6 +230,10 @@ public final class MainActivity extends Activity {
 
     private void refresh() {
         updating=true;
+        keepActive.setChecked(ShortcutService.keepActive(prefs));
+        serviceStatus.setText(ShortcutService.running ? "Background service running"
+                : "Background service stopped");
+        serviceStatus.setTextColor(ShortcutService.running ? tone(0xff00765b,0xff77e7c7) : muted);
         boolean connected=VolumeService.connected!=null;
         volume.setEnabled(connected || prefs.getBoolean("down",false));
         volume.setChecked(prefs.getBoolean("down",false));
@@ -245,12 +256,15 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         prefs.registerOnSharedPreferenceChangeListener(listener);
+        ShortcutService.statusListener = showStatus;
         ShortcutService.sync(this);
         refresh();
-        last.postDelayed(this::refresh,700);
+        last.postDelayed(showStatus,700);
     }
 
     @Override protected void onPause() {
+        if (ShortcutService.statusListener == showStatus) ShortcutService.statusListener = null;
+        last.removeCallbacks(showStatus);
         prefs.unregisterOnSharedPreferenceChangeListener(listener);
         super.onPause();
     }
