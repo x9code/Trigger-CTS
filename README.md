@@ -36,6 +36,14 @@ Enabling a shortcut also enables automatic startup. After a reboot, unlock the p
 - If shortcuts stop after swiping the app away, check that Android allows background activity for Trigger CTS and that Accessibility is still enabled for Volume Down. Some phones restrict background apps even with a foreground service. If your phone has an Auto-start setting, allow it for Trigger CTS. After a force stop, open Trigger CTS again.
 - Vibration provides touch feedback. Trigger CTS stores preferences and the last request locally, without a network permission or screen capture. Google handles the search itself.
 
+## Payment apps
+
+If a payment app flags Trigger CTS, choose **Turn off access for payments** under Volume Down and confirm. This turns off the Trigger CTS Accessibility service in Android. Turning off only the Volume Down switch leaves that service enabled.
+
+Wait for the app to show **Accessibility is off**, then reopen the payment app. Quick Settings, back tap, shake and Keep active remain available. To resume Volume Down and repeat-to-close, manually re-enable Trigger CTS in Android Accessibility settings. The app remembers your Volume Down preference.
+
+If your phone offers **Hold volume keys** under the Trigger CTS accessibility shortcut, you can use that system shortcut to switch access off and back on. Double-press Volume Down opens search only while access is enabled.
+
 ## Build and test
 
 Use JDK 17, Android SDK platform 36 and build tools 35.0.0. Set `ANDROID_HOME` or configure `sdk.dir` in local.properties.

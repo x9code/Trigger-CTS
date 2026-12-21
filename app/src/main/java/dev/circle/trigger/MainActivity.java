@@ -102,7 +102,10 @@ public final class MainActivity extends Activity {
         volume = option("Volume Down","down",R.drawable.volume,tint,accent);
         volumeStatus = description("");
         setup = action("Accessibility settings",accent,tint);
-        setup.setOnClickListener(v -> settings());
+        setup.setOnClickListener(v -> {
+            if (VolumeService.connected == null) settings();
+            else confirmDisableAccess();
+        });
         group.addView(setup,params(8));
         line();
         back = option("Back tap","back",R.drawable.tap,tone(0xffdcf8ef,0xff183f3b),tone(0xff00765b,0xff77e7c7));
@@ -156,6 +159,31 @@ public final class MainActivity extends Activity {
                 .setMessage("Try Test trigger first. If Google opens the assistant instead, check that Circle to Search works with a long press and Google is your default assistant.\n\nWith the Trigger CTS Accessibility service enabled, repeat the same shortcut to close the Google search overlay. Wait about a second before repeating a motion. The service checks window identity during search and filters Volume Down when enabled. A single press waits 350 ms. No screen contents or keystrokes are saved.\n\nMotion detection uses battery while unlocked. Start on Low and increase sensitivity only if needed. Enabled shortcuts use a foreground service after you close the app. To stop the service, turn off Keep active and all three shortcuts.\n\nThe most recent request and time stay on this device. No network access is required by Trigger CTS.")
                 .setPositiveButton("Got it",null).show();
     }
+
+    private void confirmDisableAccess() {
+        new AlertDialog.Builder(this,dark ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+                .setTitle("Turn off Trigger CTS Accessibility?")
+                .setMessage("Some payment apps require this. Volume Down and repeat-to-close will pause. Your tile, motion shortcuts and Keep active settings will stay unchanged.\n\nTo restore access later, turn Trigger CTS back on in Android Accessibility settings.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Turn off",(dialog,which) -> {
+                    VolumeService service = VolumeService.connected;
+                    if (service == null) { refresh(); return; }
+                    try {
+                        service.disableSelf();
+                        setup.postDelayed(checkAccess,1200);
+                    } catch (RuntimeException unavailable) {
+                        settings();
+                    }
+                }).show();
+    }
+
+    private final Runnable checkAccess = () -> {
+        refresh();
+        if (VolumeService.enabled(this)) {
+            Toast.makeText(this,"Check Trigger CTS in Accessibility settings.",Toast.LENGTH_LONG).show();
+            settings();
+        }
+    };
 
     private void settings() {
         try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
@@ -235,11 +263,14 @@ public final class MainActivity extends Activity {
                 : "Background service stopped");
         serviceStatus.setTextColor(ShortcutService.running ? tone(0xff00765b,0xff77e7c7) : muted);
         boolean connected=VolumeService.connected!=null;
-        volume.setEnabled(connected || prefs.getBoolean("down",false));
-        volume.setChecked(prefs.getBoolean("down",false));
-        volumeStatus.setText(connected ? "Press twice within 350 ms." :
-                "Enable Trigger CTS in Accessibility for repeat-to-close and the volume shortcut.");
-        setup.setVisibility(connected ? View.GONE : View.VISIBLE);
+        volume.setEnabled(connected);
+        volume.setChecked(connected && prefs.getBoolean("down",false));
+        volumeStatus.setText(connected ? "Press twice within 350 ms. Accessibility is on even if this switch is off." :
+                VolumeService.enabled(this) ? "Accessibility is enabled but not connected. Check Android settings." :
+                prefs.getBoolean("down",false) ?
+                "Accessibility is off. Turn Trigger CTS back on in Accessibility to resume your saved Volume Down shortcut." :
+                "Accessibility is off. Enable it for Volume Down and repeat-to-close.");
+        setup.setText(connected ? "Turn off access for payments" : "Accessibility settings");
         back.setChecked(prefs.getBoolean("back",false));
         shake.setChecked(prefs.getBoolean("shake",false));
         select(tapControl,back.isChecked(),prefs.getInt("tapThreshold",Motion.TAP_LOW));
@@ -257,6 +288,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         prefs.registerOnSharedPreferenceChangeListener(listener);
         ShortcutService.statusListener = showStatus;
+        VolumeService.statusListener = showStatus;
         ShortcutService.sync(this);
         refresh();
         last.postDelayed(showStatus,700);
@@ -264,6 +296,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         if (ShortcutService.statusListener == showStatus) ShortcutService.statusListener = null;
+        if (VolumeService.statusListener == showStatus) VolumeService.statusListener = null;
+        setup.removeCallbacks(checkAccess);
         last.removeCallbacks(showStatus);
         prefs.unregisterOnSharedPreferenceChangeListener(listener);
         super.onPause();

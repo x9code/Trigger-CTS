@@ -11,6 +11,7 @@ import static android.view.KeyEvent.*;
 
 public final class VolumeService extends AccessibilityService {
     static VolumeService connected;
+    static Runnable statusListener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private AudioManager audio;
     private final SearchSession session = new SearchSession();
@@ -37,6 +38,7 @@ public final class VolumeService extends AccessibilityService {
         configure();
         // Android can rebind Accessibility after process death without opening the UI.
         ShortcutService.restore(this);
+        if (statusListener != null) statusListener.run();
     }
 
     void configure() {
@@ -154,6 +156,7 @@ public final class VolumeService extends AccessibilityService {
     @Override public void onDestroy() {
         if (connected == this) {
             connected = null;
+            if (statusListener != null) statusListener.run();
             SharedPreferences prefs = Shortcuts.prefs(this);
             if (!ShortcutService.keepActive(prefs) && !ShortcutService.motionEnabled(prefs))
                 stopService(new Intent(this,ShortcutService.class));
