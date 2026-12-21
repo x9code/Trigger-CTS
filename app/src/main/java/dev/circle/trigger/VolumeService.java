@@ -1,11 +1,12 @@
 package dev.circle.trigger;
 
 import android.accessibilityservice.*;
-import android.content.SharedPreferences;
+import android.content.*;
 import android.media.AudioManager;
 import android.os.*;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 import static android.view.KeyEvent.*;
 
 public final class VolumeService extends AccessibilityService {
@@ -18,10 +19,24 @@ public final class VolumeService extends AccessibilityService {
     };
     private boolean down, waiting, heldDown, doubled;
 
+    static boolean enabled(Context context) {
+        if (connected != null) return true;
+        // A sticky restart may arrive before Android rebinds the accessibility service.
+        ComponentName volume = new ComponentName(context,VolumeService.class);
+        AccessibilityManager manager = context.getSystemService(AccessibilityManager.class);
+        for (AccessibilityServiceInfo info : manager.getEnabledAccessibilityServiceList(
+                AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+            if (volume.equals(ComponentName.unflattenFromString(info.getId()))) return true;
+        }
+        return false;
+    }
+
     @Override protected void onServiceConnected() {
         connected = this;
         audio = getSystemService(AudioManager.class);
         configure();
+        // Android can rebind Accessibility after process death without opening the UI.
+        ShortcutService.restore(this);
     }
 
     void configure() {
@@ -137,7 +152,11 @@ public final class VolumeService extends AccessibilityService {
     }
     @Override public void onInterrupt() { reset(); stopWatching(); }
     @Override public void onDestroy() {
-        connected = null;
+        if (connected == this) {
+            connected = null;
+            if (!ShortcutService.motionEnabled(Shortcuts.prefs(this)))
+                stopService(new Intent(this,ShortcutService.class));
+        }
         main.removeCallbacksAndMessages(null);
         reset();
         super.onDestroy();

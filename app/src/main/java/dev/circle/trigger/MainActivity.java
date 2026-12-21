@@ -123,6 +123,21 @@ public final class MainActivity extends Activity {
             tile.addView(add);
         }
         tileStatus = description("Use the Circle Search tile from any app.");
+        group = panel();
+        group.addView(text("Auto-start",17,ink,true));
+        description("Enabled shortcuts run in the background and restart after you unlock your phone following a reboot.");
+        description("If shortcuts stop, allow background activity and auto-start in your phone’s app settings.");
+        TextView appSettings = action("App settings",accent,tint);
+        appSettings.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package",getPackageName(),null)));
+            } catch (ActivityNotFoundException unavailable) {
+                Toast.makeText(this,"Find Trigger CTS under Settings → Apps.",Toast.LENGTH_LONG).show();
+            }
+        });
+        group.addView(appSettings,params(8));
+
         last = text("",14,muted,false);
         last.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         page.addView(last,params(15));
@@ -131,7 +146,7 @@ public final class MainActivity extends Activity {
     private void help() {
         new AlertDialog.Builder(this,dark ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
                 .setTitle("Using Trigger CTS")
-                .setMessage("Try Test trigger first. If Google opens the assistant instead, check that Circle to Search works with a long press and Google is your default assistant.\n\nWith the Trigger CTS Accessibility service enabled, repeat the same shortcut to close the Google search overlay. Wait about a second before repeating a motion. The service checks window identity during search and filters Volume Down when enabled. A single press waits 350 ms. No screen contents or keystrokes are saved.\n\nMotion detection uses battery while unlocked. Start on Low and increase sensitivity only if needed. Turn both motion switches off to stop the service.\n\nThe most recent request and time stay on this device. No network access is required by Trigger CTS.")
+                .setMessage("Try Test trigger first. If Google opens the assistant instead, check that Circle to Search works with a long press and Google is your default assistant.\n\nWith the Trigger CTS Accessibility service enabled, repeat the same shortcut to close the Google search overlay. Wait about a second before repeating a motion. The service checks window identity during search and filters Volume Down when enabled. A single press waits 350 ms. No screen contents or keystrokes are saved.\n\nMotion detection uses battery while unlocked. Start on Low and increase sensitivity only if needed. Enabled shortcuts use a foreground service after you close the app. Turn off all three switches to stop it.\n\nThe most recent request and time stay on this device. No network access is required by Trigger CTS.")
                 .setPositiveButton("Got it",null).show();
     }
 
@@ -161,7 +176,8 @@ public final class MainActivity extends Activity {
             prefs.edit().putBoolean(key,checked).apply();
             if ("down".equals(key)) {
                 if (VolumeService.connected != null) VolumeService.connected.configure();
-            } else syncMotion();
+            }
+            ShortcutService.sync(this);
             refresh();
         });
         strip.addView(item,flex());
@@ -186,7 +202,7 @@ public final class MainActivity extends Activity {
             b.setContentDescription((key.equals("tapThreshold") ? "Back tap" : "Shake") + " sensitivity, " + levels[i]);
             b.setOnClickListener(v -> {
                 prefs.edit().putInt(key,value).apply();
-                syncMotion();
+                ShortcutService.sync(this);
             });
             bar.addView(b,flex());
         }
@@ -226,16 +242,10 @@ public final class MainActivity extends Activity {
         updating=false;
     }
 
-    private void syncMotion() {
-        Intent intent = new Intent(this,ShortcutService.class);
-        if (ShortcutService.needed(prefs)) startForegroundService(intent);
-        else stopService(intent);
-    }
-
     @Override protected void onResume() {
         super.onResume();
         prefs.registerOnSharedPreferenceChangeListener(listener);
-        syncMotion();
+        ShortcutService.sync(this);
         refresh();
         last.postDelayed(this::refresh,700);
     }

@@ -2,13 +2,20 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
     <application android:allowBackup="false" android:label="Trigger CTS"
         android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <receiver android:name=".StartupReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <service android:name=".ShortcutService" android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:stopWithTask="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled motion detection for search while unlocked"/>
+                android:value="User-enabled motion and volume shortcuts for search while unlocked"/>
         </service>
         <service android:name=".VolumeService" android:label="Trigger CTS volume shortcut"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">

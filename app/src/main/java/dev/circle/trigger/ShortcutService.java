@@ -13,7 +13,27 @@ public final class ShortcutService extends Service implements SensorEventListene
     private boolean shake, back;
     private float threshold, shakeThreshold;
 
-    static boolean needed(SharedPreferences p) {
+    static void sync(Context context) {
+        Intent intent = new Intent(context,ShortcutService.class);
+        if (needed(context,Shortcuts.prefs(context))) context.startForegroundService(intent);
+        else context.stopService(intent);
+    }
+
+    static void restore(Context context) {
+        if (!needed(context,Shortcuts.prefs(context))) return;
+        try {
+            context.startForegroundService(new Intent(context,ShortcutService.class));
+        } catch (IllegalStateException | SecurityException restricted) {
+            // Leave preferences intact. The next foreground launch will retry.
+            android.util.Log.w("TriggerCTS","Background start restricted",restricted);
+        }
+    }
+
+    private static boolean needed(Context context,SharedPreferences p) {
+        return motionEnabled(p) || (p.getBoolean("down",false) && VolumeService.enabled(context));
+    }
+
+    static boolean motionEnabled(SharedPreferences p) {
         return p.getBoolean("shake",false) || p.getBoolean("back",false);
     }
 
@@ -39,32 +59,41 @@ public final class ShortcutService extends Service implements SensorEventListene
         PendingIntent setup = PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE);
         startForeground(1,new Notification.Builder(this,"controls")
-                .setContentTitle("Trigger CTS is active").setContentText("Manage motion shortcuts")
+                .setContentTitle("Trigger CTS is active").setContentText("Manage shortcuts")
                 .setContentIntent(setup).setSmallIcon(R.drawable.search).setOngoing(true).build());
     }
 
     @Override public int onStartCommand(Intent intent,int flags,int id) {
         apply();
-        return START_STICKY;
+        return needed(this,prefs) ? START_STICKY : START_NOT_STICKY;
+    }
+
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        // Refresh registrations without starting another service from the background.
+        apply();
+        if (VolumeService.connected != null) VolumeService.connected.configure();
     }
 
     private void apply() {
         clear();
-        if (!needed(prefs)) { stopSelf(); return; }
-        if (!Shortcuts.unlocked(this)) return;
+        if (!needed(this,prefs)) { stopSelf(); return; }
+        if (!motionEnabled(prefs) || !Shortcuts.unlocked(this)) return;
         back = prefs.getBoolean("back",false);
         shake = prefs.getBoolean("shake",false);
         threshold = prefs.getInt("tapThreshold",Motion.TAP_LOW);
         shakeThreshold = prefs.getInt("shakeThreshold",Motion.SHAKE_LOW);
-        if (back || shake) {
+        Sensor accelerometer = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if (accelerometer == null) {
+            prefs.edit().putBoolean("shake",false).putBoolean("back",false).apply();
+            Toast.makeText(this,"Motion sensor unavailable",Toast.LENGTH_LONG).show();
+            if (!needed(this,prefs)) stopSelf();
+        } else if (sensors.registerListener(this,accelerometer,10000)) {
             detector = new Motion();
-            Sensor accelerometer = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-            if (accelerometer == null || !sensors.registerListener(this,accelerometer,10000)) {
-                prefs.edit().putBoolean("shake",false).putBoolean("back",false).apply();
-                Toast.makeText(this,"Motion sensor unavailable",Toast.LENGTH_LONG).show();
-            }
+        } else {
+            // Registration can fail temporarily. Retry on the next unlock or settings change.
+            Toast.makeText(this,"Motion paused. Unlock or reopen Trigger CTS to retry.",Toast.LENGTH_SHORT).show();
         }
-        if (!needed(prefs)) stopSelf();
     }
 
     @Override public void onSensorChanged(SensorEvent e) {
