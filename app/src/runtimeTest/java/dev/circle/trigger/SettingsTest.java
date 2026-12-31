@@ -9,10 +9,15 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import android.widget.SeekBar;
+import android.widget.RadioButton;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -53,23 +58,99 @@ public class SettingsTest {
         return null;
     }
 
+    private void touch(SeekBar slider,int action,int percent) {
+        int track = slider.getWidth() - slider.getPaddingLeft() - slider.getPaddingRight();
+        assertTrue(track > 0);
+        long now = SystemClock.uptimeMillis();
+        MotionEvent event = MotionEvent.obtain(now,now,action,
+                slider.getPaddingLeft()+track*percent/100f,slider.getHeight()/2f,0);
+        try { assertTrue(slider.onTouchEvent(event)); }
+        finally { event.recycle(); }
+    }
+
     @Test public void gestureChangesSurviveRecreationAndKeepIndependentLevels() {
         prefs.edit().putBoolean("shake",true).putInt("shakeThreshold",Motion.SHAKE_HIGH).commit();
         try (ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()) {
             View page = controller.get().page;
-            assertNotNull(find(page,"High sensitivity"));
+            assertNull(find(page,"Back tap sensitivity"));
+            assertEquals(100,((SeekBar)find(page,"Shake sensitivity")).getProgress());
             find(page,"Back tap, Tap the back twice").performClick();
             assertTrue(prefs.getBoolean("back",false));
-            find(page,"Back tap, change sensitivity, Low").performClick();
-            AlertDialog choice = ShadowAlertDialog.getLatestAlertDialog();
-            assertTrue(choice.getListView().isItemChecked(0));
-            choice.getListView().performItemClick(null,1,1);
-            assertEquals(Motion.TAP_MEDIUM,prefs.getInt("tapThreshold",0));
-            assertEquals(Motion.SHAKE_HIGH,prefs.getInt("shakeThreshold",0));
+            shadowOf(Looper.getMainLooper()).idle();
+            SeekBar tap = (SeekBar)find(page,"Back tap sensitivity");
+            assertEquals(0,tap.getProgress());
+            touch(tap,MotionEvent.ACTION_DOWN,5);
+            touch(tap,MotionEvent.ACTION_MOVE,37);
+            assertNotNull(find(page,"37%"));
+            assertEquals(0,MotionShortcut.TAP.percent(prefs));
+            prefs.edit().putString("last","Test").apply();
+            assertEquals(37,tap.getProgress());
+            touch(tap,MotionEvent.ACTION_UP,37);
+            assertEquals(37,MotionShortcut.TAP.percent(prefs));
+            assertEquals(100,MotionShortcut.SHAKE.percent(prefs));
             controller.recreate();
-            assertNotNull(find(controller.get().page,"Medium sensitivity"));
-            assertNotNull(find(controller.get().page,"2 enabled"));
+            page = controller.get().page;
+            assertEquals(37,((SeekBar)find(page,"Back tap sensitivity")).getProgress());
+            assertNotNull(find(page,"2 enabled"));
+            find(page,"Back tap, Tap the back twice").performClick();
+            assertNull(find(page,"Back tap sensitivity"));
+            find(page,"Back tap, Tap the back twice").performClick();
+            assertEquals(37,((SeekBar)find(page,"Back tap sensitivity")).getProgress());
         }
+    }
+
+    @Test public void legacyPresetsAndKeyboardControl() {
+        prefs.edit().putBoolean("back",true).putBoolean("shake",true)
+                .putInt("tapThreshold",Motion.TAP_MEDIUM).putInt("shakeThreshold",Motion.SHAKE_LOW).commit();
+        try (ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            View page=controller.get().page;
+            SeekBar tap = (SeekBar)find(page,"Back tap sensitivity");
+            SeekBar shake = (SeekBar)find(page,"Shake sensitivity");
+            assertEquals(50,tap.getProgress());
+            assertEquals(0,shake.getProgress());
+            assertTrue(shake.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT)));
+            assertEquals(1,MotionShortcut.SHAKE.percent(prefs));
+            assertEquals(50,MotionShortcut.TAP.percent(prefs));
+        }
+    }
+
+    @Test public void noMotionSensorHidesBothSliders() {
+        shadowOf(app.getPackageManager()).setSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER,false);
+        prefs.edit().putBoolean("back",true).putBoolean("shake",true).commit();
+        try (ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            View page=controller.get().page;
+            assertNull(find(page,"Back tap sensitivity"));
+            assertNull(find(page,"Shake sensitivity"));
+            assertNotNull(find(page,"No motion sensor"));
+        }
+    }
+
+    @Test public void actionsAreIndependentAndRemembered() {
+        prefs.edit().putBoolean("back",true).putBoolean("shake",true).commit();
+        try (ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            View page = controller.get().page;
+            assertTrue(((RadioButton)find(page,"Back tap action, Search")).isChecked());
+            find(page,"Shake action, Screenshot").performClick();
+            assertTrue(MotionShortcut.SHAKE.screenshot(prefs));
+            assertFalse(MotionShortcut.TAP.screenshot(prefs));
+            assertNotNull(find(page,"Set up screenshots"));
+            assertNotNull(find(page,"1 enabled"));
+            ShadowAlertDialog.getLatestAlertDialog().dismiss();
+            controller.recreate();
+            page = controller.get().page;
+            assertTrue(((RadioButton)find(page,"Shake action, Screenshot")).isChecked());
+            find(page,"Shake action, Search").performClick();
+            assertNull(find(page,"Set up screenshots"));
+            assertFalse(MotionShortcut.SHAKE.screenshot(prefs));
+            assertNotNull(find(page,"2 enabled"));
+        }
+    }
+
+    @Test public void missingAccessNeverOpensSearchInPlaceOfScreenshot() {
+        prefs.edit().putBoolean("backScreenshot",true).commit();
+        shadowOf(app.getSystemService(android.app.KeyguardManager.class)).setKeyguardLocked(false);
+        Shortcuts.fromMotion(app,MotionShortcut.TAP);
+        assertTrue(prefs.getString("last","").contains("Enable Accessibility"));
     }
 
     @Test public void setupNeedsUserConsentAndKeepsSavedPreference() {
@@ -83,7 +164,18 @@ public class SettingsTest {
             shadowOf(Looper.getMainLooper()).idle();
             assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS,shadowOf(home).getNextStartedActivity().getAction());
             assertTrue(prefs.getBoolean("down",false));
-            assertEquals(app.getPackageName(),home.getString(R.string.access_package));
+        }
+    }
+
+    @Test public void closingCanBeSetUpWithoutEnablingTheVolumeShortcut() {
+        try (ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity home=controller.get();
+            assertNotNull(find(home.page,"Set up Accessibility"));
+            ((View)find(home.page,"Close with a shortcut").getParent().getParent()).performClick();
+            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS,shadowOf(home).getNextStartedActivity().getAction());
+            assertFalse(prefs.getBoolean("down",false));
         }
     }
 
@@ -135,7 +227,6 @@ public class SettingsTest {
         assertEquals(preview ? "dev.circle.trigger.preview" : "dev.circle.trigger",app.getPackageName());
         assertEquals(preview ? "Trigger CTS Preview" : "Trigger CTS",app.getString(R.string.app_name));
         assertEquals(preview ? "CTS Preview" : "Circle Search",app.getString(R.string.tile_name));
-        assertEquals(app.getPackageName(),app.getString(R.string.access_package));
         try (ActivityController<MainActivity> main = Robolectric.buildActivity(MainActivity.class).setup();
              ActivityController<BackgroundActivity> settings = Robolectric.buildActivity(BackgroundActivity.class).setup()) {
             assertNotNull(main.get().getWindow());

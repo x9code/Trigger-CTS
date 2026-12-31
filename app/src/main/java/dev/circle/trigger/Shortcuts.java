@@ -1,5 +1,6 @@
 package dev.circle.trigger;
 
+import android.accessibilityservice.AccessibilityService;
 import android.app.*;
 import android.content.*;
 import android.os.*;
@@ -8,6 +9,8 @@ import android.provider.Settings;
 import android.widget.Toast;
 
 final class Shortcuts {
+    static final String TILE = "Quick Settings";
+
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("shortcuts", Context.MODE_PRIVATE);
     }
@@ -19,14 +22,18 @@ final class Shortcuts {
 
     static String fire(Context c, String source) {
         VolumeService service = VolumeService.connected;
-        boolean closing = service != null && service.closeIfOpen(source);
-        if (!closing && service != null) service.watch(source);
-        String error = closing ? null : Trigger.run(c);
+        if (service != null && service.handleRepeat(source)) return null;
+        if (service != null) service.watch(SystemClock.uptimeMillis());
+        String error = Trigger.run(c);
         if (error != null && service != null) service.stopWatching();
-        if (error == null) click(c);
-        prefs(c).edit().putString("last",source + (closing ? " · Dismiss requested" : error == null ? " · Request sent" : " · " + error))
-                .putLong("time",System.currentTimeMillis()).apply();
+        record(c,source,"Request sent",error);
         return error;
+    }
+
+    static void record(Context c,String source,String action,String error) {
+        if (error == null) click(c);
+        prefs(c).edit().putString("last",source+" · "+(error == null ? action : error))
+                .putLong("time",System.currentTimeMillis()).apply();
     }
 
     @SuppressWarnings("deprecation")
@@ -48,6 +55,30 @@ final class Shortcuts {
         } catch (RuntimeException ignored) {
             // A device without working haptics should still launch search.
         }
+    }
+
+    static void fromMotion(Context c,MotionShortcut gesture) {
+        if (!unlocked(c)) return;
+        if (!gesture.screenshot(prefs(c))) {
+            fromService(c,gesture.title);
+            return;
+        }
+        // Let Android handle capture, storage and protected screens. Never fall
+        // through to search or Back when a screenshot was requested.
+        VolumeService service = VolumeService.connected;
+        String error = null;
+        if (service == null) {
+            error = "Enable Accessibility in "+c.getString(R.string.app_name)+" for screenshots.";
+        } else {
+            try {
+                if (!service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT))
+                    error = "Screenshot unavailable on this screen.";
+            } catch (SecurityException denied) {
+                error = "Android blocked the screenshot.";
+            }
+        }
+        record(c,gesture.title,"Screenshot requested",error);
+        if (error != null) Toast.makeText(c,error,Toast.LENGTH_SHORT).show();
     }
 
     static void fromService(Context c,String name) {

@@ -128,8 +128,8 @@ public final class ShortcutService extends Service implements SensorEventListene
         if (!motionEnabled(prefs) || !Shortcuts.unlocked(this)) return;
         back = prefs.getBoolean("back",false);
         shake = prefs.getBoolean("shake",false);
-        threshold = prefs.getInt("tapThreshold",Motion.TAP_LOW);
-        shakeThreshold = prefs.getInt("shakeThreshold",Motion.SHAKE_LOW);
+        threshold = MotionShortcut.TAP.threshold(prefs);
+        shakeThreshold = MotionShortcut.SHAKE.threshold(prefs);
         Sensor accelerometer = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         if (accelerometer != null && sensors.registerListener(this,accelerometer,10000)) {
             detector = new Motion();
@@ -144,8 +144,8 @@ public final class ShortcutService extends Service implements SensorEventListene
     @Override public void onSensorChanged(SensorEvent e) {
         if (detector == null) return;
         float[] v = e.values;
-        String name = detector.sample(e.timestamp/1000000L,v[0],v[1],v[2],back,shake,threshold,shakeThreshold);
-        if (name != null) Shortcuts.fromService(this,name);
+        MotionShortcut gesture = detector.sample(e.timestamp/1000000L,v[0],v[1],v[2],back,shake,threshold,shakeThreshold);
+        if (gesture != null) Shortcuts.fromMotion(this,gesture);
     }
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy) {}
 

@@ -10,7 +10,7 @@ final class Motion {
     static final int SHAKE_LOW = 19, SHAKE_MEDIUM = 16, SHAKE_HIGH = 13;
     static final int TAP_LOW = 10, TAP_MEDIUM = 8, TAP_HIGH = 6;
 
-    String sample(long ms,float x,float y,float z,boolean back,boolean shake,float threshold,
+    MotionShortcut sample(long ms,float x,float y,float z,boolean back,boolean shake,float threshold,
                   float shakeThreshold) {
         if (last == 0 || ms-last > 300) {
             gx=x; gy=y; gz=z;
@@ -32,7 +32,7 @@ final class Motion {
             if (swings == 0 || x*lastX+y*lastY < -0.75*lateral*Math.hypot(lastX,lastY)) {
                 swing=ms;
                 lastX=x; lastY=y;
-                if (++swings >= 3) return match(ms,"Shake");
+                if (++swings >= 3) return match(ms,MotionShortcut.SHAKE);
             }
         }
         if (back) {
@@ -44,7 +44,7 @@ final class Motion {
                 if (quietStart != 0 && ms-quietStart >= 55 && Math.abs(z) > threshold
                         && Math.abs(z) > lateral*1.9 && lateral <= 9) {
                     if (tap != 0 && ms-tap >= 155 && ms-tap <= 385)
-                        return match(ms,"Back tap");
+                        return match(ms,MotionShortcut.TAP);
                     tap=ms;
                 }
                 quietStart=0;
@@ -53,10 +53,10 @@ final class Motion {
         return null;
     }
 
-    private String match(long ms,String label) {
+    private MotionShortcut match(long ms,MotionShortcut gesture) {
         quietUntil=ms+900;
         quietStart=0;
         tap=swing=swings=0;
-        return label;
+        return gesture;
     }
 }

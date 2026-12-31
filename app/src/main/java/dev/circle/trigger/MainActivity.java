@@ -17,7 +17,7 @@ public final class MainActivity extends SettingsPage {
     private boolean updating;
     private TextView count,last;
     private Chronometer serviceStatus;
-    private Setting volumeRow,tileRow;
+    private Setting volumeRow,tileRow,closeRow;
     private Switch volume,keepActive;
     private Button setup,addTile;
     private ImageView tileCheck;
@@ -50,11 +50,13 @@ public final class MainActivity extends SettingsPage {
         volumeRow.addView(setup);
         volumeRow.labels.setOnClickListener(v -> accessHelp());
 
-        back = new Gesture("Back tap","Tap the back twice","back","tapThreshold",R.drawable.tap,
-                tone(0xffdbf6ef,0xff193f3b),green,Motion.TAP_LOW,Motion.TAP_MEDIUM,Motion.TAP_HIGH);
-        shake = new Gesture("Shake","Move side to side","shake","shakeThreshold",R.drawable.shake,
-                tone(0xffffede0,0xff482f2a),tone(0xffab4717,0xffffb481),
-                Motion.SHAKE_LOW,Motion.SHAKE_MEDIUM,Motion.SHAKE_HIGH);
+        back = new Gesture(MotionShortcut.TAP,"Tap the back twice",R.drawable.tap,
+                tone(0xffdbf6ef,0xff193f3b),green);
+        shake = new Gesture(MotionShortcut.SHAKE,"Move side to side",R.drawable.shake,
+                tone(0xffffede0,0xff482f2a),tone(0xffab4717,0xffffb481));
+
+        closeRow = setting("Close with a shortcut","",R.drawable.refresh,tint,accent);
+        closeRow.link(v -> closeHelp());
 
         LinearLayout background = section("Background");
         serviceStatus = new Chronometer(this);
@@ -153,57 +155,87 @@ public final class MainActivity extends SettingsPage {
         row.detail.setCompoundDrawablesRelative(null,null,caret,null);
     }
 
-    private final class Gesture {
-        final String title,hint,key,threshold;
-        final int[] values;
-        final String[] levels = {"Low","Medium","High"};
-        final Switch toggle;
+    private final class Gesture implements SeekBar.OnSeekBarChangeListener {
+        final MotionShortcut gesture;
+        final String hint;
         final Setting item;
-        final boolean supported;
+        final RadioGroup actions;
+        final RadioButton search,screenshot;
+        final Switch toggle;
+        final LinearLayout controls;
+        final SeekBar slider;
+        final TextView value;
+        boolean dragging;
 
-        Gesture(String title,String hint,String key,String threshold,int icon,int bg,int fg,int... values) {
-            this.title = title;
+        Gesture(MotionShortcut gesture,String hint,int icon,int bg,int fg) {
+            this.gesture = gesture;
             this.hint = hint;
-            this.key = key;
-            this.threshold = threshold;
-            this.values = values;
-            item = setting(title,hint,icon,bg,fg);
-            toggle = shortcut(item,key);
-            supported = getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER);
+            String title = gesture.title;
+            boolean supported = getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER);
+            item = setting(title,supported ? hint : "No motion sensor",icon,bg,fg);
+            toggle = shortcut(item,gesture.key);
             toggle.setEnabled(supported);
             if (supported) item.labels.setOnClickListener(v -> {
-                if (toggle.isChecked()) sensitivity();
+                if (needsAccess()) screenshotHelp();
                 else toggle.performClick();
             });
+
+            actions = actionPicker();
+            search = actionOption(actions,title,"Search");
+            screenshot = actionOption(actions,title,"Screenshot");
+            actions.setOnCheckedChangeListener((group,id) -> {
+                if (updating || id == View.NO_ID) return;
+                boolean capture = id == screenshot.getId();
+                if (capture == gesture.screenshot(prefs)) return;
+                prefs.edit().putBoolean(gesture.screenshotKey,capture).apply();
+                if (capture && VolumeService.connected == null) screenshotHelp();
+            });
+
+            slider = new SeekBar(MainActivity.this);
+            slider.setContentDescription(title+" sensitivity");
+            slider.setMax(100);
+            slider.setKeyProgressIncrement(1);
+            value = text(getString(R.string.sensitivity_percent,0),13,accent,true);
+            controls = sensitivityRow(slider,value);
+            slider.setOnSeekBarChangeListener(this);
         }
 
-        int selected() {
-            int value = prefs.getInt(threshold,values[0]);
-            for (int i=0;i<values.length;i++) if (values[i]==value) return i;
-            return 0;
+        boolean needsAccess() {
+            return toggle.isChecked() && gesture.screenshot(prefs) && VolumeService.connected == null;
         }
 
         void update() {
-            boolean on = supported && prefs.getBoolean(key,false);
+            boolean on = toggle.isEnabled() && prefs.getBoolean(gesture.key,false);
             toggle.setChecked(on);
-            linkLabel(item,on ? levels[selected()]+" sensitivity" : supported ? hint : "No motion sensor",on);
-            item.labels.setContentDescription(on ? title+", change sensitivity, "+levels[selected()]
-                    : title+", "+item.detail.getText());
+            actions.setVisibility(on ? View.VISIBLE : View.GONE);
+            controls.setVisibility(on ? View.VISIBLE : View.GONE);
+            if (!toggle.isEnabled()) return;
+            boolean setupNeeded = needsAccess();
+            linkLabel(item,setupNeeded ? "Set up screenshots" : hint,setupNeeded);
+            item.labels.setContentDescription(gesture.title+", "+item.detail.getText());
+            if (!on) return;
+            actions.check(gesture.screenshot(prefs) ? screenshot.getId() : search.getId());
+            if (!dragging) slider.setProgress(gesture.percent(prefs));
         }
 
-        void sensitivity() {
-            LinearLayout intro = column();
-            intro.setPadding(dp(24),dp(22),dp(24),dp(8));
-            intro.addView(text(title+" sensitivity",20,ink,true));
-            intro.addView(text(("back".equals(key) ? "Tap twice about a quarter second apart."
-                    : "Shake side to side with two quick changes of direction.")
-                    +" Raise sensitivity if the gesture is missed.",14,muted,false),params(8));
-            dialog().setCustomTitle(intro)
-                    .setSingleChoiceItems(levels,selected(),(d,i) -> {
-                        prefs.edit().putInt(threshold,values[i]).apply();
-                        ShortcutService.sync(MainActivity.this);
-                        d.dismiss();
-                    }).setNegativeButton("Cancel",null).show();
+        @Override public void onStartTrackingTouch(SeekBar bar) { dragging = true; }
+
+        @Override public void onProgressChanged(SeekBar bar,int percent,boolean fromUser) {
+            value.setText(getString(R.string.sensitivity_percent,percent));
+            // Keyboard and accessibility changes do not start a touch gesture.
+            if (fromUser && !dragging) save();
+        }
+
+        @Override public void onStopTrackingTouch(SeekBar bar) {
+            dragging = false;
+            save();
+        }
+
+        void save() {
+            int percent = slider.getProgress();
+            if (percent == gesture.percent(prefs)) return;
+            gesture.save(prefs,percent);
+            ShortcutService.sync(MainActivity.this);
         }
     }
 
@@ -220,6 +252,8 @@ public final class MainActivity extends SettingsPage {
         }
         serviceStatus.setTextColor(ShortcutService.running ? green : muted);
         boolean connected = VolumeService.connected != null;
+        closeRow.detail.setText(connected ? "On · Use any search shortcut" : "Set up Accessibility");
+        closeRow.detail.setTextColor(connected ? green : accent);
         boolean saved = prefs.getBoolean("down",false);
         volume.setVisibility(connected ? View.VISIBLE : View.GONE);
         setup.setVisibility(connected ? View.GONE : View.VISIBLE);
@@ -233,8 +267,8 @@ public final class MainActivity extends SettingsPage {
         tileCheck.setVisibility(added ? View.VISIBLE : View.GONE);
         tileRow.detail.setText(added ? "Tile added" : getString(R.string.tile_name)+" tile");
         tileRow.detail.setTextColor(added ? green : muted);
-        int active = (volume.isChecked()?1:0) + (back.toggle.isChecked()?1:0) +
-                (shake.toggle.isChecked()?1:0) + (added?1:0);
+        int active = (volume.isChecked()?1:0) + (back.toggle.isChecked() && !back.needsAccess()?1:0) +
+                (shake.toggle.isChecked() && !shake.needsAccess()?1:0) + (added?1:0);
         count.setText(active==0 ? "None enabled" : active+" enabled");
         long time = prefs.getLong("time",0);
         last.setText(time==0 ? "Use shortcuts while your phone is unlocked." :
@@ -254,6 +288,8 @@ public final class MainActivity extends SettingsPage {
     }
 
     @Override protected void onPause() {
+        if (back.dragging) back.save();
+        if (shake.dragging) shake.save();
         serviceStatus.stop();
         if (ShortcutService.statusListener == showStatus) ShortcutService.statusListener = null;
         if (VolumeService.statusListener == showStatus) VolumeService.statusListener = null;
@@ -266,7 +302,7 @@ public final class MainActivity extends SettingsPage {
     private void help() {
         dialog().setTitle("Help & privacy")
                 .setMessage("Try search opens Google’s Circle to Search. If another assistant appears, check your default assistant and try the usual long press first.\n\n"
-                        +"Enable a gesture, then tap its sensitivity to adjust it. With Accessibility connected, repeat a shortcut to close search.\n\n"
+                        +"Drag a slider right for lighter taps or shakes. Move it left to reduce accidental searches. At 0% the gesture still works. Use its switch to turn it off. Choose Search to open or close Circle to Search, or Screenshot to use Android’s screen capture.\n\n"
                         +"For payment apps, go to Volume Down → Manage access to turn off Accessibility.\n\n"
                         +"Your settings and last request stay on this device. The app has no network permission. Google handles the search.\n\n"
                         +getString(R.string.app_name)+" · "+BuildConfig.VERSION_NAME)
@@ -295,10 +331,27 @@ public final class MainActivity extends SettingsPage {
         } catch (RuntimeException unavailable) { tileHelp(); }
     }
 
+    private void screenshotHelp() {
+        dialog().setTitle("Set up screenshots")
+                .setMessage("In Accessibility, turn on “"+getString(R.string.access_name)+"”. You can leave the Volume Down switch off.\n\nAndroid takes and saves the screenshot. Trigger CTS never receives the image. Some apps block screenshots.")
+                .setPositiveButton("Open settings",(d,i) -> settings())
+                .setNegativeButton("Later",null).show();
+    }
+
+    private void closeHelp() {
+        AlertDialog.Builder help = dialog().setTitle("Close with a shortcut");
+        String message = "Use any search shortcut to close Circle to Search, even if another shortcut opened it. Gestures set to Screenshot always take a screenshot.";
+        if (VolumeService.connected == null) {
+            message += "\n\nIn Accessibility, turn on “"+getString(R.string.access_name)+"”. You can leave the Volume Down switch off.";
+            help.setPositiveButton("Open settings",(d,i) -> settings()).setNegativeButton("Cancel",null);
+        } else help.setPositiveButton("Got it",null);
+        help.setMessage(message+"\n\nThe service checks window identity to recognize Google search. It cannot read screen text.").show();
+    }
+
     private void accessHelp() {
         if (VolumeService.connected != null) {
             dialog().setTitle("Volume Down")
-                    .setMessage("Press twice within 350 ms to search. A single press lowers the volume after that delay.\n\nAccessibility stays on when you turn off this shortcut. Some payment apps require you to turn off access too. This pauses Volume Down and repeat-to-close until you enable access again.")
+                    .setMessage("Press twice within 350 ms to search. A single press lowers the volume after that delay.\n\nAccessibility stays on when you turn off this shortcut. Some payment apps require you to turn off access too. This pauses Volume Down, screenshot gestures and closing search with shortcuts until you enable access again.")
                     .setNegativeButton("Cancel",null)
                     .setPositiveButton("Turn off access for payments",(d,i) -> {
                         VolumeService service = VolumeService.connected;
@@ -311,7 +364,7 @@ public final class MainActivity extends SettingsPage {
             return;
         }
         dialog().setTitle("Set up Volume Down")
-                .setMessage("1. Open Accessibility and select “"+getString(R.string.access_name)+"”. It may be under Downloaded apps.\n\n2. Allow access, then return here and turn on Volume Down.\n\nThis service detects double presses and checks which window is open to dismiss search. It cannot read screen text and does not save keystrokes.")
+                .setMessage("1. Open Accessibility and select “"+getString(R.string.access_name)+"”. It may be under Downloaded apps.\n\n2. Allow access, then return here and turn on Volume Down.\n\nThis service detects double presses, checks window identity to close search and can request screenshots from Android. It cannot read screen text and does not save keystrokes.")
                 .setPositiveButton("Open settings",(d,i) -> settings())
                 .setNegativeButton("Cancel",null).show();
     }

@@ -146,6 +146,73 @@ abstract class SettingsPage extends Activity {
         return item;
     }
 
+    RadioGroup actionPicker() {
+        RadioGroup group = new RadioGroup(this);
+        group.setOrientation(hideRowIcons ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        group.setBackground(shape(tint,16));
+        group.setPadding(dp(3),dp(3),dp(3),dp(3));
+        LinearLayout.LayoutParams size = params(0);
+        size.setMargins(dp(14),0,dp(14),dp(8));
+        panel.addView(group,size);
+        return group;
+    }
+
+    RadioButton actionOption(RadioGroup group,String gesture,String label) {
+        RadioButton option = new RadioButton(this);
+        option.setId(View.generateViewId());
+        option.setButtonDrawable(null);
+        option.setText(label);
+        option.setContentDescription(gesture+" action, "+label);
+        option.setTypeface(medium);
+        option.setTextSize(14);
+        option.setMinHeight(dp(48));
+        option.setGravity(Gravity.CENTER);
+        option.setPadding(dp(3),0,dp(3),0);
+        int[][] states = {{android.R.attr.state_checked},{}};
+        option.setTextColor(new ColorStateList(states,new int[]{tone(Color.WHITE,0xff251958),ink}));
+        android.graphics.drawable.StateListDrawable backgrounds = new android.graphics.drawable.StateListDrawable();
+        backgrounds.addState(states[0],ripple(tone(0xff5942e3,0xffaa9bff),13));
+        backgrounds.addState(states[1],ripple(Color.TRANSPARENT,13));
+        option.setBackground(backgrounds);
+        group.addView(option,hideRowIcons ? new RadioGroup.LayoutParams(MATCH_PARENT,WRAP_CONTENT)
+                : new RadioGroup.LayoutParams(0,WRAP_CONTENT,1));
+        return option;
+    }
+
+    LinearLayout sensitivityRow(SeekBar slider,TextView value) {
+        slider.setSplitTrack(false);
+        slider.setProgressDrawable(getDrawable(R.drawable.sensitivity_track));
+        slider.setProgressTintList(ColorStateList.valueOf(accent));
+        slider.setProgressBackgroundTintList(ColorStateList.valueOf(tone(0xffe1dff4,0xff46445e)));
+        GradientDrawable thumb = shape(accent,12);
+        thumb.setSize(dp(20),dp(20));
+        slider.setThumb(thumb);
+        slider.setThumbTintList(ColorStateList.valueOf(accent));
+        slider.setPadding(dp(17),dp(21),dp(17),dp(21));
+        value.setGravity(Gravity.CENTER);
+        value.setMinWidth(Math.round(value.getPaint().measureText("100%"))+dp(14));
+        value.setPadding(dp(6),dp(4),dp(6),dp(4));
+        value.setBackground(shape(tint,9));
+        value.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+
+        LinearLayout controls = row(panel,stackHeadings ? 0 : -8);
+        controls.setPadding(dp(16),0,dp(16),dp(4));
+        TextView label = text("Sensitivity",13,muted,false);
+        if (stackHeadings) {
+            // At large font sizes, keep the full width available for dragging.
+            controls.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout labels = row(controls,0);
+            labels.addView(label,flex());
+            labels.addView(value);
+            controls.addView(slider,MATCH_PARENT,dp(48));
+        } else {
+            controls.addView(label);
+            controls.addView(slider,new LinearLayout.LayoutParams(0,dp(48),1));
+            controls.addView(value);
+        }
+        return controls;
+    }
+
     Switch toggle(Setting item) {
         Switch toggle = new Switch(this);
         toggle.setContentDescription(item.title.getText());

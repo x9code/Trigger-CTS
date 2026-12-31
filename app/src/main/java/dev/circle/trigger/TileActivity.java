@@ -23,7 +23,7 @@ public final class TileActivity extends Activity {
         launch.removeCallbacksAndMessages(null);
         launch.postDelayed(() -> {
             if (SystemClock.elapsedRealtime() - tapped < 2000)
-                Shortcuts.fromService(app,"Quick Settings");
+                Shortcuts.fromService(app,Shortcuts.TILE);
         },450);
         finish();
     }

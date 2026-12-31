@@ -18,7 +18,23 @@ public final class VolumeService extends AccessibilityService {
     private final Runnable expire = () -> {
         if (session.tracking()) stopWatching();
     };
+    private String pendingClose;
+    private final Runnable cancelClose = () -> pendingClose = null;
+    private final Runnable afterShade = () -> {
+        if (session.visible()) handleRepeat(Shortcuts.TILE);
+    };
     private boolean down, waiting, heldDown, doubled;
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override public void onReceive(Context context,Intent intent) {
+            reset();
+            if (session.tracking()) stopWatching();
+        }
+    };
+
+    @Override public void onCreate() {
+        super.onCreate();
+        registerReceiver(screenOff,new IntentFilter(Intent.ACTION_SCREEN_OFF));
+    }
 
     static boolean enabled(Context context) {
         if (connected != null) return true;
@@ -49,6 +65,7 @@ public final class VolumeService extends AccessibilityService {
         if (prefs.getBoolean("down",false))
             info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
         else info.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+        if (!session.tracking()) idleEvents(info);
         setServiceInfo(info);
     }
 
@@ -106,54 +123,96 @@ public final class VolumeService extends AccessibilityService {
         waiting = down = false;
     }
 
-    void watch(String source) {
-        session.start(source,SystemClock.uptimeMillis());
+    // Recent Android versions can replace the package filter when a search opens.
+    // Older versions can accumulate filters, so only watch app-initiated searches there.
+    private static void idleEvents(AccessibilityServiceInfo info) {
+        boolean googleOnly = Build.VERSION.SDK_INT >= 34;
+        info.packageNames = googleOnly ? new String[]{SearchSession.GOOGLE} : null;
+        info.eventTypes = googleOnly ? AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED : 0;
+    }
+
+    void watch(long requested) {
+        session.start(requested);
         AccessibilityServiceInfo info = getServiceInfo();
         if (info == null) { session.reset(); return; }
         info.packageNames = null;
         info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
         setServiceInfo(info);
         main.removeCallbacks(expire);
-        main.postDelayed(expire,4500);
+        main.postDelayed(expire,SearchSession.OPEN_TIMEOUT_MS);
     }
 
     void stopWatching() {
         main.removeCallbacks(expire);
+        main.removeCallbacks(afterShade);
+        main.removeCallbacks(cancelClose);
+        pendingClose = null;
         session.reset();
         AccessibilityServiceInfo info = getServiceInfo();
         if (info == null) return;
-        info.packageNames = new String[]{getPackageName()};
-        info.eventTypes = AccessibilityEvent.TYPE_VIEW_CLICKED;
+        idleEvents(info);
         setServiceInfo(info);
     }
 
-    boolean closeIfOpen(String source) {
-        if (!session.canClose(source) || !Shortcuts.unlocked(this)) return false;
+    // Every shortcut toggles the same overlay, including during the opening animation.
+    boolean handleRepeat(String source) {
+        if (!session.tracking()) return false;
+        if (!Shortcuts.unlocked(this)) {
+            stopWatching();
+            return true;
+        }
+        pendingClose = source;
+        main.removeCallbacks(cancelClose);
+        main.postDelayed(cancelClose,2000);
+        closeWhenReady();
+        return true;
+    }
+
+    private void closeWhenReady() {
+        if (pendingClose == null || !session.canClose()) return;
+        String source = pendingClose;
         stopWatching();
-        return performGlobalAction(GLOBAL_ACTION_BACK);
+        if (!Shortcuts.unlocked(this)) return;
+        // Never fall through to a new launch if Android declines Back.
+        boolean closed = performGlobalAction(GLOBAL_ACTION_BACK);
+        Shortcuts.record(this,source,"Dismiss requested",closed ? null : "Unable to close search");
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (!session.tracking() || event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
-        session.window(String.valueOf(event.getPackageName()),String.valueOf(event.getClassName()),event.getEventTime());
+        if (event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        String pkg = String.valueOf(event.getPackageName());
+        String name = String.valueOf(event.getClassName());
+        long when = event.getEventTime();
+        if (!session.tracking()) {
+            // Also recognize Circle to Search opened by the system's long press.
+            if (Build.VERSION.SDK_INT < 34 || !SearchSession.isSearch(pkg,name)
+                    || SystemClock.uptimeMillis()-when > 1000 || !Shortcuts.unlocked(this)) return;
+            watch(when);
+        }
+        session.window(pkg,name,event.getWindowId(),when);
         if (!session.tracking()) stopWatching();
         else if (session.visible()) {
             main.removeCallbacks(expire);
             // Stop monitoring if Android never reports a change away from the overlay.
             main.postDelayed(expire,180000);
+            closeWhenReady();
         }
     }
 
     boolean dismissTile() {
-        if (!session.matches("Quick Settings") || Build.VERSION.SDK_INT < 31) return false;
-        performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
-        main.postDelayed(() -> {
-            if (session.canClose("Quick Settings")) Shortcuts.fromService(this,"Quick Settings");
-        },450);
+        if (!session.visible()) return false;
+        session.covered();
+        if (Build.VERSION.SDK_INT < 31) return false;
+        if (!performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)) return false;
+        // Give Control Centre time to collapse. If it still covers search,
+        // handleRepeat waits for the window event instead of relaunching.
+        main.removeCallbacks(afterShade);
+        main.postDelayed(afterShade,450);
         return true;
     }
     @Override public void onInterrupt() { reset(); stopWatching(); }
     @Override public void onDestroy() {
+        unregisterReceiver(screenOff);
         if (connected == this) {
             connected = null;
             if (statusListener != null) statusListener.run();
