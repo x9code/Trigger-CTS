@@ -21,7 +21,8 @@ public final class MainActivity extends Activity {
     private LinearLayout page, group, tapControl, shakeControl;
     private TextView count, last, volumeStatus, tileStatus, setup;
     private Switch back, shake, volume, keepActive;
-    private TextView serviceStatus;
+    private Chronometer serviceStatus;
+    private TextView recoveryStatus, notificationSetup, battery;
     private final Runnable showStatus = this::refresh;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener = (p,k) -> refresh();
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
@@ -134,15 +135,33 @@ public final class MainActivity extends Activity {
         tileStatus = description("Use the Circle Search tile from any app.");
         group = panel();
         keepActive = option("Keep active",ShortcutService.KEEP_ACTIVE,R.drawable.power,tint,accent);
-        serviceStatus = description("");
-        description("Stay in Active apps even when all shortcuts are off. After a restart, unlock once to resume.");
-        description("If Android stops the service, allow background activity and auto-start in app settings.");
+        serviceStatus = new Chronometer(this);
+        serviceStatus.setTextSize(14);
+        group.addView(serviceStatus,params(2));
+        description("Start automatically after reboot and app updates, even with all shortcuts off. Unlock once after restarting your phone.");
+        recoveryStatus = description("");
+        if (Build.VERSION.SDK_INT >= 30) {
+            String exit = BackgroundSettings.lastExitLabel(this);
+            if (exit != null) description(exit);
+        }
+        if (BackgroundSettings.isXiaomi()) {
+            description("In App settings, choose Battery saver → No restrictions. Allow Trigger CTS in Background autostart and lock it in Recents if available.");
+            TextView autostart = action("Background autostart",accent,tint);
+            autostart.setOnClickListener(v -> BackgroundSettings.autostart(this));
+            group.addView(autostart,params(8));
+        }
+        notificationSetup = action("Show service notification",accent,tint);
+        notificationSetup.setOnClickListener(v -> BackgroundSettings.notifications(this));
+        group.addView(notificationSetup,params(8));
+        battery = action("Battery optimization",accent,tint);
+        battery.setOnClickListener(v -> BackgroundSettings.battery(this));
+        group.addView(battery,params(8));
         TextView appSettings = action("App settings",accent,tint);
         appSettings.setOnClickListener(v -> {
             try {
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         android.net.Uri.fromParts("package",getPackageName(),null)));
-            } catch (ActivityNotFoundException unavailable) {
+            } catch (ActivityNotFoundException | SecurityException unavailable) {
                 Toast.makeText(this,"Find Trigger CTS under Settings → Apps.",Toast.LENGTH_LONG).show();
             }
         });
@@ -259,8 +278,18 @@ public final class MainActivity extends Activity {
     private void refresh() {
         updating=true;
         keepActive.setChecked(ShortcutService.keepActive(prefs));
-        serviceStatus.setText(ShortcutService.running ? "Background service running"
-                : "Background service stopped");
+        recoveryStatus.setVisibility(keepActive.isChecked() ? View.VISIBLE : View.GONE);
+        battery.setVisibility(keepActive.isChecked() && Build.VERSION.SDK_INT >= 31
+                && !getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())
+                ? View.VISIBLE : View.GONE);
+        if (ShortcutService.running) {
+            serviceStatus.setBase(ShortcutService.startedAt);
+            serviceStatus.setFormat("Background service running · %s");
+            serviceStatus.start();
+        } else {
+            serviceStatus.stop();
+            serviceStatus.setText(R.string.service_stopped);
+        }
         serviceStatus.setTextColor(ShortcutService.running ? tone(0xff00765b,0xff77e7c7) : muted);
         boolean connected=VolumeService.connected!=null;
         volume.setEnabled(connected);
@@ -286,6 +315,9 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        notificationSetup.setVisibility(getSystemService(NotificationManager.class).areNotificationsEnabled()
+                ? View.GONE : View.VISIBLE);
+        recoveryStatus.setText(BackgroundSettings.recoveryLabel(this));
         prefs.registerOnSharedPreferenceChangeListener(listener);
         ShortcutService.statusListener = showStatus;
         VolumeService.statusListener = showStatus;
@@ -295,6 +327,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        serviceStatus.stop();
         if (ShortcutService.statusListener == showStatus) ShortcutService.statusListener = null;
         if (VolumeService.statusListener == showStatus) VolumeService.statusListener = null;
         setup.removeCallbacks(checkAccess);

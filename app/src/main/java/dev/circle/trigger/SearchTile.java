@@ -19,7 +19,6 @@ public final class SearchTile extends TileService {
         else launch();
     }
 
-    @SuppressWarnings("deprecation")
     private void launch() {
         VolumeService service = VolumeService.connected;
         if (service != null && service.dismissTile()) return;
@@ -27,6 +26,13 @@ public final class SearchTile extends TileService {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
         if (Build.VERSION.SDK_INT >= 34)
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE));
-        else startActivityAndCollapse(intent);
+        else launchLegacy(intent);
+    }
+
+    // Only Android 14+ provides the PendingIntent overload.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
+    @SuppressWarnings("deprecation")
+    private void launchLegacy(Intent intent) {
+        startActivityAndCollapse(intent);
     }
 }

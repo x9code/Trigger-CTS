@@ -1,3 +1,4 @@
 <resources>
+    <string name="service_stopped">Background service stopped</string>
     <string name="volume_description">Detects double presses of Volume Down when enabled. Checks window identity during search so repeating the same shortcut can dismiss it. No screen text or keystrokes are read or stored.</string>
 </resources>

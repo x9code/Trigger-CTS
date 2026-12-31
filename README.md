@@ -27,13 +27,22 @@ Both motion shortcuts start on **Low** sensitivity. Increase each separately if 
 
 ## Auto-start
 
-Enabling a shortcut also enables automatic startup. After a reboot, unlock the phone once. Trigger CTS restores enabled shortcuts without opening the app. It also restores them after an app update. Volume Down still requires Accessibility. Keep active is on by default. It keeps the foreground service running even with all three shortcuts off. Disable it to run the service only when shortcuts need it.
+Open Trigger CTS once after installing it. **Keep active** is on by default. It asks Android to run the foreground service even when all shortcuts are off. After a reboot, unlock once. Trigger CTS requests startup in the background after that first unlock and after an app update. With Keep active off, enabled shortcuts still request startup when needed. Volume Down requires the Accessibility service to be connected.
+
+### If shortcuts stop working
+
+1. On Redmi, Xiaomi or POCO, open **Background autostart** in Trigger CTS and allow the app. If the button cannot open that screen, look under **Settings → Apps → Permissions → Background autostart**. Also choose **Battery saver → No restrictions** in App settings. Some HyperOS versions offer a padlock in Recents to prevent clearing the app.
+2. Check **Keep active** for Android background restrictions. If the app offers **Battery optimization**, choose **All apps → Trigger CTS → Don’t optimize** to allow the backup restart check. This can increase battery use. HyperOS autostart and Android battery optimization are separate controls.
+3. **Show service notification** lets you see the service timer without opening Trigger CTS. Notification permission is optional. Android 13 and later also have an **Active apps** list. The timer measures the current service run. The last process exit, when available on Android 11+, is Android’s report about a previous process and may be unrelated to a missed shortcut.
+4. Tap the **Circle Search** tile to open search and request a fresh start of enabled shortcuts. If Volume Down alone still fails, check **Trigger CTS volume shortcut** in Accessibility. Only you can grant that access.
+
+Android normally handles sticky service restarts. With Keep active on and background starts permitted, Trigger CTS also schedules a backup check at a 15-minute interval. Android can delay or skip it. On Android 12+ this check requires a battery optimization exemption. The check skips a running service and cancels itself after a reported user stop, crash or unresponsive app. After pressing **Stop** in Active apps or force-stopping the app, open Trigger CTS again. No app can guarantee uninterrupted operation under every device power policy.
 
 ## Permissions and privacy
 
 - Volume shortcuts and repeat-to-close use the same optional Accessibility service. It filters Volume Down when enabled and checks window package and class during a search to detect the Google overlay. It does not request window contents or record keys or window history.
 - A foreground service keeps enabled shortcuts active when you leave the app or swipe it from Recents. Only Back tap and Shake sample the accelerometer, and only while unlocked. Turn off Keep active and all three shortcuts to stop the foreground service.
-- If shortcuts stop after swiping the app away, check that Android allows background activity for Trigger CTS and that Accessibility is still enabled for Volume Down. Some phones restrict background apps even with a foreground service. If your phone has an Auto-start setting, allow it for Trigger CTS. After a force stop, open Trigger CTS again.
+- Notification access is optional and only displays the ongoing service notification. Turning off Keep active cancels the scheduled backup check.
 - Vibration provides touch feedback. Trigger CTS stores preferences and the last request locally, without a network permission or screen capture. Google handles the search itself.
 
 ## Payment apps
@@ -67,6 +76,9 @@ Release certificate SHA-256
 3. Enable all three shortcuts and swipe the app away again. Lock the phone, then unlock it. Check that each shortcut works again and that a single Volume Down press lowers the volume once.
 4. Restart the phone and unlock it without opening Trigger CTS. Check each enabled shortcut. Install an update with the same signing key and repeat the check.
 5. Turn off all three shortcuts with Keep active on. Verify the service stays active, then turn off Keep active. Verify that the foreground service stops and that none of the three shortcuts opens search. Reboot and unlock again to verify the service stays off.
+6. With Keep active on, enable the battery exemption and check that only one periodic job is scheduled. Disable Keep active and verify the job is removed. Re-enable it, then use **Stop** in Active apps. Check that the recovery job respects the stop. Open Trigger CTS again to resume.
+7. After a period of inactivity, check Active apps before opening Trigger CTS. Try a gesture, tap the tile and try again. Compare the service timer and the last process exit time to the time shortcuts stopped responding.
+8. Open search from the home screen with a gesture, dismiss it, then use the tile on the same screen. Compare the area behind the clock and battery indicators. The tile should leave the status bar unchanged as Control Centre closes. Repeat with Accessibility off.
 
 ## Compatibility and credits
 

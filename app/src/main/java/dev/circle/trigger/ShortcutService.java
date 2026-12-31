@@ -10,10 +10,12 @@ public final class ShortcutService extends Service implements SensorEventListene
     static final String KEEP_ACTIVE = "keepActive";
     // Both the activity and the service run on the application main thread.
     static boolean running;
+    static long startedAt;
     static Runnable statusListener;
 
     private static void setRunning(boolean active) {
         running = active;
+        startedAt = active ? SystemClock.elapsedRealtime() : 0;
         if (statusListener != null) statusListener.run();
     }
 
@@ -24,21 +26,30 @@ public final class ShortcutService extends Service implements SensorEventListene
     private SharedPreferences prefs;
     private SensorManager sensors;
     private Motion detector;
+    private static final int[] RETRY_MS = {1000,5000,15000};
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable retryMotion = this::listen;
+    private int attempts;
     private boolean shake, back;
     private float threshold, shakeThreshold;
 
     static void sync(Context context) {
         Intent intent = new Intent(context,ShortcutService.class);
-        if (needed(context,Shortcuts.prefs(context))) restore(context);
+        SharedPreferences prefs = Shortcuts.prefs(context);
+        if (!keepActive(prefs)) RecoveryJob.cancel(context);
+        if (needed(context,prefs)) restore(context);
         else context.stopService(intent);
     }
 
     static void restore(Context context) {
-        if (!needed(context,Shortcuts.prefs(context))) return;
+        SharedPreferences prefs = Shortcuts.prefs(context);
+        if (!needed(context,prefs)) return;
+        // Arm recovery before the boot or update start, which Android may decline.
+        if (keepActive(prefs)) RecoveryJob.schedule(context);
         try {
             context.startForegroundService(new Intent(context,ShortcutService.class));
         } catch (IllegalStateException | SecurityException restricted) {
-            // Leave preferences intact. The next foreground launch will retry.
+            // Keep the saved shortcuts for the next permitted start.
             android.util.Log.w("TriggerCTS","Background start restricted",restricted);
         }
     }
@@ -70,16 +81,28 @@ public final class ShortcutService extends Service implements SensorEventListene
         filter.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(screen,filter);
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("controls","Active controls",NotificationManager.IMPORTANCE_MIN));
+        nm.createNotificationChannel(new NotificationChannel("controls","Active controls",NotificationManager.IMPORTANCE_LOW));
         PendingIntent setup = PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE);
-        startForeground(1,new Notification.Builder(this,"controls")
+        Notification.Builder notification = new Notification.Builder(this,"controls")
                 .setContentTitle("Trigger CTS is active").setContentText("Manage shortcuts")
-                .setContentIntent(setup).setSmallIcon(R.drawable.search).setOngoing(true).build());
+                .setContentIntent(setup).setSmallIcon(R.drawable.search)
+                .setShowWhen(true).setUsesChronometer(true).setOngoing(true);
+        if (Build.VERSION.SDK_INT >= 31)
+            notification.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        try {
+            startForeground(1,notification.build());
+        } catch (IllegalStateException | SecurityException restricted) {
+            // Android can reject promotion even after accepting startForegroundService().
+            android.util.Log.w("TriggerCTS","Foreground promotion restricted",restricted);
+            stopSelf();
+            return;
+        }
         setRunning(true);
     }
 
     @Override public int onStartCommand(Intent intent,int flags,int id) {
+        if (!running) { stopSelf(); return START_NOT_STICKY; }
         apply();
         return needed(this,prefs) ? START_STICKY : START_NOT_STICKY;
     }
@@ -94,21 +117,24 @@ public final class ShortcutService extends Service implements SensorEventListene
     private void apply() {
         clear();
         if (!needed(this,prefs)) { stopSelf(); return; }
+        attempts = 0;
+        listen();
+    }
+
+    private void listen() {
         if (!motionEnabled(prefs) || !Shortcuts.unlocked(this)) return;
         back = prefs.getBoolean("back",false);
         shake = prefs.getBoolean("shake",false);
         threshold = prefs.getInt("tapThreshold",Motion.TAP_LOW);
         shakeThreshold = prefs.getInt("shakeThreshold",Motion.SHAKE_LOW);
         Sensor accelerometer = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-        if (accelerometer == null) {
-            prefs.edit().putBoolean("shake",false).putBoolean("back",false).apply();
-            Toast.makeText(this,"Motion sensor unavailable",Toast.LENGTH_LONG).show();
-            if (!needed(this,prefs)) stopSelf();
-        } else if (sensors.registerListener(this,accelerometer,10000)) {
+        if (accelerometer != null && sensors.registerListener(this,accelerometer,10000)) {
             detector = new Motion();
+        } else if (attempts < RETRY_MS.length) {
+            // The sensor service may not be ready immediately after an unlock or restart.
+            main.postDelayed(retryMotion,RETRY_MS[attempts++]);
         } else {
-            // Registration can fail temporarily. Retry on the next unlock or settings change.
-            Toast.makeText(this,"Motion paused. Unlock or reopen Trigger CTS to retry.",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,"Motion paused. Tap the Circle Search tile or unlock to retry.",Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -121,6 +147,7 @@ public final class ShortcutService extends Service implements SensorEventListene
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy) {}
 
     private void clear() {
+        main.removeCallbacks(retryMotion);
         sensors.unregisterListener(this);
         detector = null;
     }
