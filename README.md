@@ -2,28 +2,33 @@
 
 Open Google's Circle to Search from Quick Settings, a double press of Volume Down, two taps on the back of your phone, or a shake. No root or drawing overlay required.
 
-**[Download the latest signed APK](https://github.com/x9code/Trigger-CTS/releases/latest)** · [Source license](LICENSE)
+**[Stable APK](https://github.com/x9code/Trigger-CTS/releases/latest)** · [1.0.7 preview](https://github.com/x9code/Trigger-CTS/releases/tag/v1.0.7-preview) · [Source license](LICENSE)
+
+**Which download should I use?** The stable APK uses the original release certificate. The test-signed preview installs alongside stable and can update the matching 1.0.5 and 1.0.6 previews without clearing settings. If both apps are installed, enable shortcuts in only one. The instructions below describe the new preview.
 
 <p>
-  <img src="docs/light.png" width="265" alt="Light theme showing all three shortcuts enabled and both sensitivity settings on Low">
-  <img src="docs/dark.png" width="265" alt="Trigger CTS in dark mode">
+  <img src="docs/light.png" width="245" alt="Preview setup with Try search, Add tile and Set up Volume Down">
+  <img src="docs/dark.png" width="245" alt="Dark theme with the tile, Back tap and Shake enabled">
+  <img src="docs/background.png" width="245" alt="Background settings and autostart guidance on Redmi">
 </p>
+
+*Android 17 renders showing example shortcut and service states.*
 
 ## Getting started
 
 1. Check that the usual long press already opens Circle to Search. Install the APK from Releases on Android 9 or later.
-2. Open Trigger CTS and tap **Test trigger**. Try circling text when Google appears. A short haptic click means Android accepted the request, subject to device settings. Only the Google overlay confirms it opened.
-3. Add **Circle Search** in the Quick Settings editor. On Android 13 and later you can also use **Add tile** in the app.
+2. Open Trigger CTS and tap **Try search**. Try circling text when Google appears. A short haptic click means Android accepted the request, subject to device settings. Only the Google overlay confirms it opened.
+3. Add **CTS Preview** (or **Circle Search** in stable) in the Quick Settings editor. On Android 13 and later you can also use **Add tile** in the app.
 4. Try one shortcut at a time with your phone unlocked. The last request appears at the bottom of the screen.
 5. With the Trigger CTS Accessibility service enabled, repeat the same shortcut to close Circle to Search. Wait about a second between motion gestures. The app sends Back only after recognizing Google's LensientActivity window. If your Google app uses a different window, dismiss search manually. Quick Settings dismissal requires Android 12 or later.
 
 | Shortcut | How to use it |
 | --- | --- |
-| Volume Down | Enable **Trigger CTS volume shortcut** in Accessibility, then turn on the switch in the app. Press twice within 350 ms. A single press lowers volume after that delay. Calls and locked screens keep normal controls. |
+| Volume Down | Tap **Set up** next to **Volume Down**. Allow the matching service in Android Accessibility, then return and turn on the switch. Press twice within 350 ms. A single press lowers volume after that delay. Calls and locked screens keep normal controls. |
 | Back tap | Tap the back twice about a quarter second apart. A thick case can dampen taps. |
 | Shake | Move the phone side to side with two quick reversals while keeping a firm grip. |
 
-Both motion shortcuts start on **Low** sensitivity. Increase each separately if deliberate movements are missed. Impacts can still resemble a tap. If an unexpected search opens, check the last request to see which shortcut fired.
+Both motion shortcuts start on **Low** sensitivity. Turn on a gesture and tap its sensitivity label to adjust it independently. Raise it if deliberate movements are missed. Impacts can still resemble a tap. If an unexpected search opens, check the last request to see which shortcut fired.
 
 ## Auto-start
 
@@ -31,10 +36,12 @@ Open Trigger CTS once after installing it. **Keep active** is on by default. It 
 
 ### If shortcuts stop working
 
-1. On Redmi, Xiaomi or POCO, open **Background autostart** in Trigger CTS and allow the app. If the button cannot open that screen, look under **Settings → Apps → Permissions → Background autostart**. Also choose **Battery saver → No restrictions** in App settings. Some HyperOS versions offer a padlock in Recents to prevent clearing the app.
-2. Check **Keep active** for Android background restrictions. If the app offers **Battery optimization**, choose **All apps → Trigger CTS → Don’t optimize** to allow the backup restart check. This can increase battery use. HyperOS autostart and Android battery optimization are separate controls.
-3. **Show service notification** lets you see the service timer without opening Trigger CTS. Notification permission is optional. Android 13 and later also have an **Active apps** list. The timer measures the current service run. The last process exit, when available on Android 11+, is Android’s report about a previous process and may be unrelated to a missed shortcut.
-4. Tap the **Circle Search** tile to open search and request a fresh start of enabled shortcuts. If Volume Down alone still fails, check **Trigger CTS volume shortcut** in Accessibility. Only you can grant that access.
+Open **Background settings** from the main screen.
+
+1. On Redmi, Xiaomi or POCO, choose **Background autostart** and allow the app. If the button cannot open that screen, look under **Settings → Apps → Permissions → Background autostart**. Also choose **Battery saver → No restrictions** in App settings. Some HyperOS versions offer a padlock in Recents to prevent clearing the app.
+2. Check **Automatic recovery** for Android background restrictions. If the app offers **Battery optimization**, choose **All apps → Trigger CTS → Don’t optimize** to allow the backup restart check. This can increase battery use. HyperOS autostart and Android battery optimization are separate controls.
+3. **Service notification** lets you see the service timer without opening Trigger CTS. Notification permission is optional. Android 13 and later also have an **Active apps** list. The timer measures the current service run. The last process exit, when available on Android 11+, is Android’s report about a previous process and may be unrelated to a missed shortcut.
+4. Tap the **CTS Preview** tile to open search and request a fresh start of enabled shortcuts. If Volume Down alone still fails, check the matching volume shortcut in Accessibility. Only you can grant that access.
 
 Android normally handles sticky service restarts. With Keep active on and background starts permitted, Trigger CTS also schedules a backup check at a 15-minute interval. Android can delay or skip it. On Android 12+ this check requires a battery optimization exemption. The check skips a running service and cancels itself after a reported user stop, crash or unresponsive app. After pressing **Stop** in Active apps or force-stopping the app, open Trigger CTS again. No app can guarantee uninterrupted operation under every device power policy.
 
@@ -47,9 +54,9 @@ Android normally handles sticky service restarts. With Keep active on and backgr
 
 ## Payment apps
 
-If a payment app flags Trigger CTS, choose **Turn off access for payments** under Volume Down and confirm. This turns off the Trigger CTS Accessibility service in Android. Turning off only the Volume Down switch leaves that service enabled.
+If a payment app flags Trigger CTS, tap **Manage access** under Volume Down, then **Turn off access for payments**. This turns off the Trigger CTS Accessibility service in Android. Turning off only the Volume Down switch leaves that service enabled.
 
-Wait for the app to show **Accessibility is off**, then reopen the payment app. Quick Settings, back tap, shake and Keep active remain available. To resume Volume Down and repeat-to-close, manually re-enable Trigger CTS in Android Accessibility settings. The app remembers your Volume Down preference.
+Wait for **Set up** to reappear and check that the service is off in Android Accessibility, then reopen the payment app. Quick Settings, back tap, shake and Keep active remain available. To resume Volume Down and repeat-to-close, manually re-enable Trigger CTS in Android Accessibility settings. The app remembers your Volume Down preference.
 
 If your phone offers **Hold volume keys** under the Trigger CTS accessibility shortcut, you can use that system shortcut to switch access off and back on. Double-press Volume Down opens search only while access is enabled.
 
@@ -58,10 +65,21 @@ If your phone offers **Hold volume keys** under the Trigger CTS accessibility sh
 Use JDK 17, Android SDK platform 36 and build tools 35.0.0. Set `ANDROID_HOME` or configure `sdk.dir` in local.properties.
 
 ```sh
-./gradlew testDebugUnitTest assembleDebug assembleRelease
+./gradlew testDebugUnitTest testPreviewUnitTest lintRelease lintPreview assemblePreview assembleRelease
 ```
 
-Use `gradlew.bat` on Windows. APKs are under `app/build/outputs/apk/`. Local debug builds and published releases use different signing keys. Switching between them requires uninstalling first, which clears settings. The release task produces an unsigned APK for signing with Android SDK apksigner.
+Use `gradlew.bat` on Windows. APKs are under `app/build/outputs/apk/`.
+
+- `assemblePreview` builds the non-debuggable `dev.circle.trigger.preview` package with the local test key. A locally generated key cannot update a published preview signed with a different key.
+- `assembleRelease` builds the unsigned `dev.circle.trigger` APK. Sign it with the original release key using Android SDK `apksigner` and verify the certificate below before distributing an update. Keep signing material out of the repository.
+
+For the optional Android 17 tests, run Gradle with JDK 21. Robolectric downloads the Android runtime on first use.
+
+```sh
+./gradlew -PandroidRuntimeTests -Pandroid.useAndroidX=true testPreviewUnitTest testReleaseUnitTest
+```
+
+These tests exercise startup and recovery, the tile launch, settings and permission flows. Verify the Google overlay, physical buttons and manufacturer-specific power settings on a phone before promoting a release.
 
 Release certificate SHA-256
 

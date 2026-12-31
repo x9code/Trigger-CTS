@@ -8,6 +8,7 @@ import android.widget.*;
 
 public final class ShortcutService extends Service implements SensorEventListener {
     static final String KEEP_ACTIVE = "keepActive";
+    static final String CHANNEL = "controls";
     // Both the activity and the service run on the application main thread.
     static boolean running;
     static long startedAt;
@@ -81,11 +82,13 @@ public final class ShortcutService extends Service implements SensorEventListene
         filter.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(screen,filter);
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("controls","Active controls",NotificationManager.IMPORTANCE_LOW));
-        PendingIntent setup = PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Active controls",NotificationManager.IMPORTANCE_LOW));
+        PendingIntent setup = PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder notification = new Notification.Builder(this,"controls")
-                .setContentTitle("Trigger CTS is active").setContentText("Manage shortcuts")
+        Notification.Builder notification = new Notification.Builder(this,CHANNEL)
+                .setContentTitle(getString(R.string.notification_title,getString(R.string.app_name)))
+                .setContentText("Manage shortcuts")
                 .setContentIntent(setup).setSmallIcon(R.drawable.search)
                 .setShowWhen(true).setUsesChronometer(true).setOngoing(true);
         if (Build.VERSION.SDK_INT >= 31)
@@ -134,7 +137,7 @@ public final class ShortcutService extends Service implements SensorEventListene
             // The sensor service may not be ready immediately after an unlock or restart.
             main.postDelayed(retryMotion,RETRY_MS[attempts++]);
         } else {
-            Toast.makeText(this,"Motion paused. Tap the Circle Search tile or unlock to retry.",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,getString(R.string.retry_motion,getString(R.string.tile_name)),Toast.LENGTH_SHORT).show();
         }
     }
 

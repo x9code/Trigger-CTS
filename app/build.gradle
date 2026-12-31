@@ -9,7 +9,22 @@ android {
     defaultConfig {
         minSdk 28
         targetSdk 36
-        versionCode 10
-        versionName '1.0.6'
+        versionCode 11
+        versionName '1.0.7'
     }
+    buildTypes {
+        preview {
+            initWith release
+            applicationIdSuffix '.preview'
+            versionNameSuffix '-preview'
+            signingConfig signingConfigs.debug
+        }
+    }
+}
+
+// Keep the Android 17 runtime dependency out of regular builds and JVM tests.
+if (project.hasProperty('androidRuntimeTests')) {
+    android.testOptions.unitTests.includeAndroidResources = true
+    android.sourceSets.test.java.srcDir('src/runtimeTest/java')
+    dependencies { testImplementation 'org.robolectric:robolectric:4.18.1' }
 }

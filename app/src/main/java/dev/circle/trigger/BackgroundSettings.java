@@ -2,8 +2,9 @@ package dev.circle.trigger;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.os.Build;
@@ -17,14 +18,6 @@ final class BackgroundSettings {
     static boolean isXiaomi() {
         return "Xiaomi".equalsIgnoreCase(Build.MANUFACTURER)
                 || "Redmi".equalsIgnoreCase(Build.BRAND) || "POCO".equalsIgnoreCase(Build.BRAND);
-    }
-
-    static String recoveryLabel(Activity activity) {
-        if (activity.getSystemService(ActivityManager.class).isBackgroundRestricted())
-            return "Android restricts background activity. Allow it in App settings.";
-        if (!RecoveryJob.canRestart(activity))
-            return "For a backup restart check, open Battery optimization → All apps → Trigger CTS → Don’t optimize. This can increase battery use.";
-        return "Android can check for a stopped service about every 15 minutes. Checks may be delayed. Tap the Circle Search tile to retry immediately.";
     }
 
     static String lastExitLabel(Activity activity) {
@@ -62,19 +55,32 @@ final class BackgroundSettings {
                 "Search Android settings for Battery optimization.");
     }
 
+    static boolean notificationsEnabled(Activity activity) {
+        NotificationManager manager = activity.getSystemService(NotificationManager.class);
+        NotificationChannel channel = manager.getNotificationChannel(ShortcutService.CHANNEL);
+        return manager.areNotificationsEnabled() &&
+                (channel == null || channel.getImportance()!=NotificationManager.IMPORTANCE_NONE);
+    }
+
     static void notifications(Activity activity) {
-        if (Build.VERSION.SDK_INT >= 33 && !activity.getPreferences(Activity.MODE_PRIVATE)
+        NotificationManager manager = activity.getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 33 && !manager.areNotificationsEnabled()
+                && !activity.getPreferences(Activity.MODE_PRIVATE)
                 .getBoolean("askedForNotification",false)) {
             activity.getPreferences(Activity.MODE_PRIVATE).edit().putBoolean("askedForNotification",true).apply();
             activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},1);
             return;
         }
-        open(activity,new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE,activity.getPackageName()),
-                "Allow notifications in App settings.");
+        Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE,activity.getPackageName());
+        if (manager.areNotificationsEnabled() && manager.getNotificationChannel(ShortcutService.CHANNEL)!=null) {
+            intent.setAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID,ShortcutService.CHANNEL);
+        }
+        open(activity,intent,"Allow notifications in App settings.");
     }
 
-    private static void open(Activity activity,Intent intent,String fallback) {
+    static void open(Activity activity,Intent intent,String fallback) {
         try {
             activity.startActivity(intent);
         } catch (ActivityNotFoundException | SecurityException unavailable) {

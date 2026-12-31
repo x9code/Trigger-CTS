@@ -1,4 +1,11 @@
 <resources>
-    <string name="service_stopped">Background service stopped</string>
+    <string name="app_name">Trigger CTS</string>
+    <string name="tile_name">Circle Search</string>
+    <string name="access_name">Trigger CTS volume shortcut</string>
+    <string name="access_package" translatable="false">dev.circle.trigger</string>
+    <string name="service_stopped">Stopped</string>
+    <string name="service_running">Running · %s</string>
+    <string name="notification_title">%1$s is active</string>
+    <string name="retry_motion">Motion paused. Tap the %1$s tile or unlock to retry.</string>
     <string name="volume_description">Detects double presses of Volume Down when enabled. Checks window identity during search so repeating the same shortcut can dismiss it. No screen text or keystrokes are read or stored.</string>
 </resources>

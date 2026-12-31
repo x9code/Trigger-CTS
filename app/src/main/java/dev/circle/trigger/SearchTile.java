@@ -6,15 +6,32 @@ import android.os.Build;
 import android.service.quicksettings.*;
 
 public final class SearchTile extends TileService {
+    static final String ADDED = "tileAdded";
+
+    @Override public void onTileAdded() {
+        markAdded();
+    }
+
+    private void markAdded() {
+        Shortcuts.prefs(this).edit().putBoolean(ADDED,true).apply();
+    }
+
+    @Override public void onTileRemoved() {
+        Shortcuts.prefs(this).edit().putBoolean(ADDED,false).apply();
+    }
+
     @Override public void onStartListening() {
         Tile tile = getQsTile();
         if (tile != null) {
+            // Tiles already installed before this update won't get onTileAdded again.
+            if (!Shortcuts.prefs(this).contains(ADDED)) markAdded();
             tile.setState(Tile.STATE_INACTIVE);
             tile.updateTile();
         }
     }
 
     @Override public void onClick() {
+        if (!Shortcuts.prefs(this).getBoolean(ADDED,false)) markAdded();
         if (isLocked()) unlockAndRun(this::launch);
         else launch();
     }
