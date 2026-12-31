@@ -1,9 +1,13 @@
-# Trigger CTS 1.0.2 preview
+# Trigger CTS 1.0.7 Preview
 
-[Download the APK](https://raw.githubusercontent.com/x9code/Trigger-CTS/preview/1.0.2/preview/Trigger-CTS-1.0.2-clean-install.apk)
+[Release and installation instructions](https://github.com/x9code/Trigger-CTS/releases/tag/v1.0.7-preview) · [Source](https://github.com/x9code/Trigger-CTS/commit/8c6f6b832534561af048964b35e48f8a4c6cf55a)
 
-**Clean installs only.** This APK uses a test signing key with the original package name. Android will reject it over the stable app. Use a spare device to preserve your current settings. Uninstalling clears settings, and returning to stable also requires uninstalling the preview.
+Install **Trigger-CTS-v1.0.7-preview.apk** over the matching 1.0.5 or 1.0.6 preview. This test-signed build installs alongside the stable app. Only enable a shortcut in one app.
 
-Enable a shortcut, swipe Trigger CTS from Recents and try it. Restart the phone, unlock once and try the shortcut again before opening the app.
+To check the downloaded APK, run this in the directory containing both files.
 
-APK SHA-256 `ec01b30c80c95d2e03003899494c528e60e4bd4ed358118c59ff4a0e281473b6`
+```sh
+sha256sum -c Trigger-CTS-v1.0.7-preview.apk.sha256
+```
+
+The older 1.0.2 preview package in this directory is archived. It used the original package name and required a clean install.
