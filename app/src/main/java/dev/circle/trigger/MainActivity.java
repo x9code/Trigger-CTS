@@ -156,6 +156,7 @@ public final class MainActivity extends SettingsPage {
     }
 
     private final class Gesture implements SeekBar.OnSeekBarChangeListener {
+        private static final int TICK_INTERVAL_MS = 40;
         final MotionShortcut gesture;
         final String hint;
         final Setting item;
@@ -166,6 +167,8 @@ public final class MainActivity extends SettingsPage {
         final SeekBar slider;
         final TextView value;
         boolean dragging;
+        private long nextTickAt;
+        private int lastTickPercent;
 
         Gesture(MotionShortcut gesture,String hint,int icon,int bg,int fg) {
             this.gesture = gesture;
@@ -218,12 +221,39 @@ public final class MainActivity extends SettingsPage {
             if (!dragging) slider.setProgress(gesture.percent(prefs));
         }
 
-        @Override public void onStartTrackingTouch(SeekBar bar) { dragging = true; }
+        @Override public void onStartTrackingTouch(SeekBar bar) {
+            dragging = true;
+            nextTickAt = 0;
+            lastTickPercent = bar.getProgress();
+        }
+
+        private void tick(int percent) {
+            if (!slider.isHapticFeedbackEnabled()) return;
+            long now = SystemClock.uptimeMillis();
+            boolean endpoint = percent == 0 || percent == slider.getMax();
+            // Separate ticks during quick swipes, but always mark the end stops.
+            if (!endpoint && now < nextTickAt) return;
+            int effect;
+            if (endpoint) {
+                effect = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM
+                        : HapticFeedbackConstants.VIRTUAL_KEY;
+            } else if (Build.VERSION.SDK_INT >= 34) {
+                effect = Math.abs(percent-lastTickPercent) < 5
+                        ? HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
+                        : HapticFeedbackConstants.SEGMENT_TICK;
+            } else {
+                effect = HapticFeedbackConstants.CLOCK_TICK;
+            }
+            slider.performHapticFeedback(effect);
+            lastTickPercent = percent;
+            nextTickAt = now + TICK_INTERVAL_MS;
+        }
 
         @Override public void onProgressChanged(SeekBar bar,int percent,boolean fromUser) {
             value.setText(getString(R.string.sensitivity_percent,percent));
-            // Keyboard and accessibility changes do not start a touch gesture.
-            if (fromUser && !dragging) save();
+            if (!fromUser) return;
+            if (dragging) tick(percent);
+            else save(); // Keyboard and accessibility changes have no touch release.
         }
 
         @Override public void onStopTrackingTouch(SeekBar bar) {

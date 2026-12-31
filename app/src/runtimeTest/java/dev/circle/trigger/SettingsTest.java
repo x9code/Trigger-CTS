@@ -8,9 +8,11 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -66,6 +68,56 @@ public class SettingsTest {
                 slider.getPaddingLeft()+track*percent/100f,slider.getHeight()/2f,0);
         try { assertTrue(slider.onTouchEvent(event)); }
         finally { event.recycle(); }
+    }
+
+    @Test @Config(sdk={28,34,37}) public void sliderTicksArePacedAndBothEndsGiveFeedback() {
+        prefs.edit().putBoolean("back",true).putBoolean("shake",true).commit();
+        int tick = Build.VERSION.SDK_INT >= 34 ? HapticFeedbackConstants.SEGMENT_TICK
+                : HapticFeedbackConstants.CLOCK_TICK;
+        int fine = Build.VERSION.SDK_INT >= 34 ? HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
+                : HapticFeedbackConstants.CLOCK_TICK;
+        int end = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM
+                : HapticFeedbackConstants.VIRTUAL_KEY;
+        try (ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            for (String name : new String[]{"Back tap sensitivity","Shake sensitivity"}) {
+                SeekBar bar = (SeekBar)find(controller.get().page,name);
+                int before = shadowOf(bar).lastHapticFeedbackPerformed();
+                bar.setProgress(40);
+                assertEquals(before,shadowOf(bar).lastHapticFeedbackPerformed());
+                touch(bar,MotionEvent.ACTION_DOWN,40);
+                touch(bar,MotionEvent.ACTION_MOVE,60);
+                assertEquals(tick,shadowOf(bar).lastHapticFeedbackPerformed());
+                touch(bar,MotionEvent.ACTION_MOVE,61);
+                assertEquals(tick,shadowOf(bar).lastHapticFeedbackPerformed());
+                shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50));
+                touch(bar,MotionEvent.ACTION_MOVE,62);
+                assertEquals(fine,shadowOf(bar).lastHapticFeedbackPerformed());
+                touch(bar,MotionEvent.ACTION_MOVE,100);
+                assertEquals(end,shadowOf(bar).lastHapticFeedbackPerformed());
+                touch(bar,MotionEvent.ACTION_UP,100);
+
+                // A fresh drag can tick immediately, even right after an end stop.
+                touch(bar,MotionEvent.ACTION_DOWN,100);
+                touch(bar,MotionEvent.ACTION_MOVE,75);
+                assertEquals(tick,shadowOf(bar).lastHapticFeedbackPerformed());
+                touch(bar,MotionEvent.ACTION_UP,0);
+                assertEquals(end,shadowOf(bar).lastHapticFeedbackPerformed());
+            }
+        }
+    }
+
+    @Test public void disabledSliderHapticsDoNotAffectSaving() {
+        prefs.edit().putBoolean("back",true).commit();
+        try (ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            SeekBar bar = (SeekBar)find(controller.get().page,"Back tap sensitivity");
+            bar.setHapticFeedbackEnabled(false);
+            int before = shadowOf(bar).lastHapticFeedbackPerformed();
+            touch(bar,MotionEvent.ACTION_DOWN,0);
+            touch(bar,MotionEvent.ACTION_MOVE,55);
+            touch(bar,MotionEvent.ACTION_UP,100);
+            assertEquals(before,shadowOf(bar).lastHapticFeedbackPerformed());
+            assertEquals(100,MotionShortcut.TAP.percent(prefs));
+        }
     }
 
     @Test public void gestureChangesSurviveRecreationAndKeepIndependentLevels() {

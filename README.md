@@ -4,7 +4,7 @@ Open Google's Circle to Search from Quick Settings, a double press of Volume Dow
 
 **[Stable APK](https://github.com/x9code/Trigger-CTS/releases/latest)** · [1.0.7 preview](https://github.com/x9code/Trigger-CTS/releases/tag/v1.0.7-preview) · [Source license](LICENSE)
 
-**Which download should I use?** The stable APK uses the original release certificate. The test-signed preview installs alongside stable and can update the matching 1.0.5, 1.0.6 and 1.0.7 previews without clearing settings. If both apps are installed, enable shortcuts in only one. The instructions and screenshots below describe the 1.0.8 preview build from this source tree.
+**Which download should I use?** The stable APK uses the original release certificate. The test-signed preview installs alongside stable and can update matching previews from 1.0.5 through 1.0.8 without clearing settings. If both apps are installed, enable shortcuts in only one. The instructions and screenshots below describe the 1.0.9 preview build from this source tree.
 
 <p>
   <img src="docs/light.png" width="245" alt="Preview setup with Try search, Add tile and Set up Volume Down">
@@ -30,7 +30,7 @@ Open Google's Circle to Search from Quick Settings, a double press of Volume Dow
 
 Turn on **Back tap** or **Shake**. Choose **Search** or **Screenshot** for each gesture. Both default to Search. Screenshots require the Trigger CTS Accessibility service, even if Volume Down is off. Android saves screenshots and may block them in protected apps. A gesture set to Screenshot never opens or closes search.
 
-Use the sensitivity slider under each gesture. Drag right to detect lighter movements or left to reduce accidental triggers. The app saves each value independently when you let go. The old Low, Medium and High settings carry over as 0%, 50% and 100%. At 0% the gesture still works. Use its switch to turn it off. Impacts can still resemble a tap. If an unexpected search opens, check the last request to see which shortcut fired.
+Use the sensitivity slider under each gesture. Drag right to detect lighter movements or left to reduce accidental triggers. On supported phones, you’ll feel light ticks while dragging and a firmer tap at either end. These follow your phone’s touch feedback settings. The app saves each value independently when you let go. The old Low, Medium and High settings carry over as 0%, 50% and 100%. At 0% the gesture still works. Use its switch to turn it off. Impacts can still resemble a tap. If an unexpected search opens, check the last request to see which shortcut fired.
 
 ## Auto-start
 
